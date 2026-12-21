@@ -356,6 +356,10 @@ const pages: Record<string, Page> = {
 					<button class="btn" data-act="nick">Сменить ник</button>
 					<button class="btn danger" data-act="delete">Удалить</button>
 				</div>
+				<div class="adm-actions">
+					<input class="adm-mail" type="email" placeholder="Новая почта" aria-label="Новая почта">
+					<button class="btn" data-act="email">Сменить почту</button>
+				</div>
 				<label class="check adm-time"><input type="checkbox" class="adm-wipe"><span>При удалении стереть и часы этого ника (если ник фейковый, часы обычно принадлежат настоящему игроку: не стирай)</span></label>
 				<div class="msg"></div>
 			</div>`
@@ -380,6 +384,18 @@ const pages: Record<string, Page> = {
 				card.querySelector<HTMLAnchorElement>('.adm-nick')!.href = `#/u/${encodeURIComponent(res.nick)}`;
 				show(`Готово, теперь ник ${res.nick}.`, true);
 			};
+			card.querySelector<HTMLButtonElement>('[data-act="email"]')!.onclick = async (e) => {
+				const button = e.currentTarget as HTMLButtonElement;
+				const email = card.querySelector<HTMLInputElement>('.adm-mail')!.value.trim();
+				if (!email) return show('Впиши новую почту.', false);
+				if (!confirm(`Отправить ссылку на ${email}? Почта аккаунта ${a.nick} сменится, когда по ней перейдут.`)) return;
+				button.disabled = true;
+				const res = await api('/v1/me/admin/email', { id, email });
+				button.disabled = false;
+				if (res.error)
+					return show(res.error === 'email_taken' ? 'На эту почту уже есть другой аккаунт.' : res.error === 'same_email' ? 'Это и так его почта.' : res.error === 'not_found' ? 'Смена почты ещё не включена на сервере: обнови Worker.' : err(res.error), false);
+				show(`Письмо отправлено на ${email}. Почта сменится, когда игрок откроет ссылку (48 часов).`, true);
+			};
 			card.querySelector<HTMLButtonElement>('[data-act="delete"]')!.onclick = async (e) => {
 				const button = e.currentTarget as HTMLButtonElement;
 				const wipe = card.querySelector<HTMLInputElement>('.adm-wipe')!.checked;
@@ -402,6 +418,17 @@ const pages: Record<string, Page> = {
 	async terms() {
 		setNav('');
 		app.innerHTML = legalPage('Правила', 'Короткие правила для аккаунтов, лидерборда и титулов.', TERMS);
+		reveals();
+	},
+
+	// the link from the letter about a new e-mail (an admin started the change)
+	async email(params) {
+		setNav('account');
+		app.innerHTML = simple('Проверяем…', '');
+		const r = await api('/v1/auth/email', { token: params.get('t') || '' });
+		history.replaceState(null, '', '#/');
+		if (r.ok) app.innerHTML = simple('Почта сменена', `<p class="lead">Теперь у аккаунта <b style="color:var(--text)">${esc(r.nick)}</b> почта <b style="color:var(--text)">${esc(r.email)}</b>. Входи по нику или по новой почте.</p><p style="margin-top:28px"><a class="btn main" href="#/login">Войти <span class="arr">→</span></a></p>`);
+		else app.innerHTML = simple('Ссылка не подошла', `<p class="lead">${r.error === 'email_taken' ? 'На эту почту уже есть другой аккаунт.' : 'Она устарела или уже использована.'} Напиши в поддержку: <a class="ul" href="mailto:${CONTACT}">${CONTACT}</a>.</p>`);
 		reveals();
 	},
 
@@ -723,6 +750,6 @@ function route() {
 }
 
 // a reload always opens the home page; links from emails (verify, reset) still work
-if (!/^#\/(verify|reset|privacy|terms|admin)\b/.test(location.hash) && location.hash && location.hash !== '#/') history.replaceState(null, '', location.pathname + location.search + '#/');
+if (!/^#\/(verify|reset|email|privacy|terms|admin)\b/.test(location.hash) && location.hash && location.hash !== '#/') history.replaceState(null, '', location.pathname + location.search + '#/');
 window.addEventListener('hashchange', route);
 route();
