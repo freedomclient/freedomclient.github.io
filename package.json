@@ -11,6 +11,8 @@
   },
   "dependencies": {
     "@astrojs/check": "^0.9.12",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@fontsource/montserrat": "^5.3.1",
     "@types/three": "^0.187.0",
     "astro": "^7.5.2",
     "three": "^0.188.0",

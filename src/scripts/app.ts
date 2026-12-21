@@ -6,6 +6,7 @@ import { parallax, reveals, countUp } from './motion';
 import { paintTee, hero } from './tee';
 import type { Account, ApiResult, Player } from './types';
 import type { FeatureItem } from './features';
+import { CONTACT, PRIVACY, TERMS, UPDATED } from './legal';
 
 const app = document.getElementById('app')!;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -266,12 +267,14 @@ const pages: Record<string, Page> = {
 				<div class="hint">Точно как в DDNet, до 15 символов.</div>
 				<label>Почта</label><input name="email" type="email" autocomplete="email" required>
 				<label>Пароль</label><input name="password" type="password" minlength="8" autocomplete="new-password" required>
+				<label class="check"><input type="checkbox" name="agree" value="1" required><span>Мне есть 13 лет, я принимаю <a class="ul" href="#/terms" target="_blank">правила</a> и <a class="ul" href="#/privacy" target="_blank">политику конфиденциальности</a>. Ник, титул и статистика будут видны всем в лидерборде.</span></label>
 				<button class="btn main">Создать аккаунт <span class="arr">→</span></button>
 				<div class="msg" id="m"></div>
 				<p class="small muted" style="margin-top:24px">Уже есть аккаунт? <a class="ul" href="#/login">Войти</a></p>
 			</form>`);
 		form(async (data) => {
-			const r = await api('/v1/auth/register', data);
+			if (!data.agree) return fail('Нужно принять правила и политику конфиденциальности.');
+			const r = await api('/v1/auth/register', { email: data.email, nick: data.nick, password: data.password });
 			if (r.error) return fail(err(r.error));
 			sessionStorage.setItem('fc_mail', data.email);
 			go('#/check-mail', r.dev_link);
@@ -312,6 +315,18 @@ const pages: Record<string, Page> = {
 		await loadMe(true);
 		app.innerHTML = simple('Почта подтверждена', `<p class="lead">Ник <b style="color:var(--text)">${esc(r.nick)}</b> теперь твой. Играй в FreedomClient под ним, и статистика с часами пойдут в лидерборд сами.</p>
 			<p style="margin-top:28px"><a class="btn main" href="#/me">В аккаунт <span class="arr">→</span></a></p>`);
+		reveals();
+	},
+
+	async privacy() {
+		setNav('');
+		app.innerHTML = legalPage('Политика конфиденциальности', 'Какие данные собирают сайт и клиент, зачем, сколько хранят и как их удалить.', PRIVACY);
+		reveals();
+	},
+
+	async terms() {
+		setNav('');
+		app.innerHTML = legalPage('Правила', 'Короткие правила для аккаунтов, лидерборда и титулов.', TERMS);
 		reveals();
 	},
 
@@ -402,6 +417,15 @@ const pages: Record<string, Page> = {
 			<div class="sub">
 				<div>${label(8, 'Ещё')}</div>
 				<div class="row"><a class="btn" href="#/u/${encodeURIComponent(p.nick)}">Публичный профиль <span class="arr">→</span></a><button class="btn" id="out">Выйти</button></div>
+			</div>
+
+			<div class="sub">
+				<div>${label(9, 'Удалить аккаунт')}</div>
+				<form class="form" id="del">
+					<p class="muted" style="margin-top:0">Удалятся почта, пароль, статистика, ключ, сессии и часы ника <b style="color:var(--text)">${esc(p.nick)}</b>. Вернуть их будет нельзя, а ник освободится.</p>
+					<label>Пароль</label><input name="password" type="password" autocomplete="current-password" required>
+					<button class="btn danger">Удалить навсегда</button><div class="msg" id="dm"></div>
+				</form>
 			</div>`;
 		profileReady(p);
 
@@ -419,6 +443,24 @@ const pages: Record<string, Page> = {
 				<p class="small muted" style="margin-top:16px">В клиенте: Настройки → FreedomClient → Титулы → «Ключ защиты ника». Или в консоли (F1):<br><code>fc_account_key ${esc(r.key)}</code></p>
 			</div>`;
 			document.getElementById('copy').onclick = () => navigator.clipboard.writeText(r.key).then(() => (document.getElementById('copy').textContent = 'Скопировано'));
+		};
+		const del = $<HTMLFormElement>('del');
+		del.onsubmit = async (e) => {
+			e.preventDefault();
+			const dm = $('dm');
+			if (!confirm(`Удалить аккаунт ${p.nick} навсегда?`)) return;
+			const button = del.querySelector('button')!;
+			button.disabled = true;
+			const r = await api('/v1/me/delete', { password: new FormData(del).get('password') });
+			button.disabled = false;
+			if (r.ok) {
+				localStorage.removeItem('fc_token');
+				await loadMe(true);
+				app.innerHTML = simple('Аккаунт удалён', `<p class="lead">Мы удалили аккаунт ${esc(p.nick)} и всё, что с ним связано.</p><p style="margin-top:28px"><a class="btn" href="#/">На главную</a></p>`);
+				return reveals();
+			}
+			dm.className = 'msg err';
+			dm.innerHTML = r.error === 'wrong_login' ? 'Неверный пароль.' : r.error === 'not_found' ? `Удаление ещё не включено на сервере. Напиши на <a class="ul" href="mailto:${CONTACT}">${CONTACT}</a>, и мы удалим аккаунт вручную.` : esc(err(r.error));
 		};
 		document.getElementById('out').onclick = async () => {
 			await api('/v1/auth/logout', {});
@@ -536,6 +578,10 @@ function formPage(n: number, k: string, h: string, lead: string, formHtml: strin
 	</div>`;
 }
 
+function legalPage(h: string, lead: string, body: string) {
+	return `${pageHead(0, `Обновлено ${UPDATED}`, h, lead).replace('<i>00</i>', '')}<article class="legal rv" data-dx="0" data-dy="30">${body}</article>`;
+}
+
 function simple(h: string, body: string) {
 	return `<div class="simple"><h1 class="rv" data-dx="-120">${h}</h1><div class="rv" data-d="100" data-dx="-60">${body}</div></div>`;
 }
@@ -602,6 +648,6 @@ function route() {
 }
 
 // a reload always opens the home page; links from emails (verify, reset) still work
-if (!/^#\/(verify|reset)\b/.test(location.hash) && location.hash && location.hash !== '#/') history.replaceState(null, '', location.pathname + location.search + '#/');
+if (!/^#\/(verify|reset|privacy|terms)\b/.test(location.hash) && location.hash && location.hash !== '#/') history.replaceState(null, '', location.pathname + location.search + '#/');
 window.addEventListener('hashchange', route);
 route();
