@@ -349,7 +349,7 @@ const pages: Record<string, Page> = {
 				<div class="adm-head">
 					<div><a class="adm-nick" href="#/u/${encodeURIComponent(a.nick)}">${esc(a.nick)}</a> <span class="muted small">#${a.id}</span>
 					<div class="muted small">${esc(a.email)}${a.verified ? '' : ' · <span style="color:#ff8a80">почта не подтверждена</span>'}${a.has_key ? ' · ключ' : ''}</div></div>
-					<div class="muted small adm-meta">с ${when(a.created)}${a.seen ? ` · был ${ago(a.seen)}` : ''}<br>${num(a.score)} очк · ${hours(a.hours)} ч</div>
+					<div class="muted small adm-meta">с ${when(a.created)}${a.seen ? ` · был ${ago(a.seen)}` : ''}<br><span class="adm-stats">${num(a.score)} очк · ${hours(a.hours)} ч</span></div>
 				</div>
 				<div class="adm-actions">
 					<input class="adm-new" value="${esc(a.nick)}" maxlength="15" aria-label="Новый ник">
@@ -359,6 +359,10 @@ const pages: Record<string, Page> = {
 				<div class="adm-actions">
 					<input class="adm-mail" type="email" placeholder="Новая почта" aria-label="Новая почта">
 					<button class="btn" data-act="email">Сменить почту</button>
+				</div>
+				<div class="adm-actions">
+					<button class="btn" data-act="hours">Очистить часы</button>
+					<button class="btn" data-act="points">Очистить поинты</button>
 				</div>
 				<label class="check adm-time"><input type="checkbox" class="adm-wipe"><span>При удалении стереть и часы этого ника (если ник фейковый, часы обычно принадлежат настоящему игроку: не стирай)</span></label>
 				<div class="msg"></div>
@@ -396,6 +400,22 @@ const pages: Record<string, Page> = {
 					return show(res.error === 'email_taken' ? 'На эту почту уже есть другой аккаунт.' : res.error === 'same_email' ? 'Это и так его почта.' : res.error === 'not_found' ? 'Смена почты ещё не включена на сервере: обнови Worker.' : err(res.error), false);
 				show(`Письмо отправлено на ${email}. Почта сменится, когда игрок откроет ссылку (48 часов).`, true);
 			};
+			const stats = () => (card.querySelector<HTMLElement>('.adm-stats')!.textContent = `${num(a.score)} очк · ${hours(a.hours)} ч`);
+			const clear = (what: 'hours' | 'points') => async (e: Event) => {
+				const button = e.currentTarget as HTMLButtonElement;
+				const label = what === 'hours' ? `часы ника ${a.nick} (${hours(a.hours)} ч)` : `поинты ${a.nick} (${num(a.score)} очк: сейвы, аледы, раны, фризы)`;
+				if (!confirm(`Обнулить ${label}? Вернуть их будет нельзя.`)) return;
+				button.disabled = true;
+				const res = await api('/v1/me/admin/clear', { id, what });
+				button.disabled = false;
+				if (res.error) return show(res.error === 'not_found' ? 'Очистка ещё не включена на сервере: обнови Worker.' : err(res.error), false);
+				if (what === 'hours') a.hours = 0;
+				else a.score = 0;
+				stats();
+				show(what === 'hours' ? 'Часы обнулены.' : 'Поинты обнулены, дальше считаются с нуля.', true);
+			};
+			card.querySelector<HTMLButtonElement>('[data-act="hours"]')!.onclick = clear('hours');
+			card.querySelector<HTMLButtonElement>('[data-act="points"]')!.onclick = clear('points');
 			card.querySelector<HTMLButtonElement>('[data-act="delete"]')!.onclick = async (e) => {
 				const button = e.currentTarget as HTMLButtonElement;
 				const wipe = card.querySelector<HTMLInputElement>('.adm-wipe')!.checked;
