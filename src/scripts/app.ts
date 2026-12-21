@@ -286,7 +286,7 @@ const pages: Record<string, Page> = {
 		setNav('account');
 		const email = sessionStorage.getItem('fc_mail') || '';
 		app.innerHTML = simple('Проверь почту', `<p class="lead">Мы отправили письмо со ссылкой на <b style="color:var(--text)">${esc(email)}</b>. Открой её, чтобы подтвердить аккаунт. Ссылка работает 48 часов.</p>
-			<p class="muted" style="margin:18px 0 28px">Нет письма? Посмотри в «Спаме».</p>
+			<div class="spam-note">Письмо может попасть в <b>«Спам»</b> или «Промоакции». Если его нет во входящих, загляни туда и нажми «Не спам», чтобы следующие письма приходили нормально. Отправитель: freedomclient.noreply@gmail.com.</div>
 			<button class="btn" id="again">Отправить ещё раз</button><div class="msg" id="m"></div>
 			${devLink ? `<p class="small muted" style="margin-top:20px">Тестовый режим, ссылка: <a class="ul" href="${esc(devLink)}">${esc(devLink)}</a></p>` : ''}`);
 		const again = $<HTMLButtonElement>('again');
@@ -398,7 +398,7 @@ const pages: Record<string, Page> = {
 				button.disabled = false;
 				if (res.error)
 					return show(res.error === 'email_taken' ? 'На эту почту уже есть другой аккаунт.' : res.error === 'same_email' ? 'Это и так его почта.' : res.error === 'not_found' ? 'Смена почты ещё не включена на сервере: обнови Worker.' : err(res.error), false);
-				show(`Письмо отправлено на ${email}. Почта сменится, когда игрок откроет ссылку (48 часов).`, true);
+				show(`Письмо отправлено на ${email}. Почта сменится, когда игрок откроет ссылку (48 часов). Письмо может попасть в «Спам».`, true);
 			};
 			const stats = () => (card.querySelector<HTMLElement>('.adm-stats')!.textContent = `${num(a.score)} очк · ${hours(a.hours)} ч`);
 			const clear = (what: 'hours' | 'points') => async (e: Event) => {
@@ -490,7 +490,7 @@ const pages: Record<string, Page> = {
 		form(async (data) => {
 			const r = await api('/v1/auth/forgot', data);
 			if (r.error) return fail(err(r.error));
-			msg('Если такой аккаунт есть, письмо уже в пути.', true);
+			msg('Если такой аккаунт есть, письмо уже в пути. Не видно? Проверь «Спам».', true);
 		});
 	},
 

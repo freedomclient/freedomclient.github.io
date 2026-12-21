@@ -348,3 +348,16 @@ label.check input { width: 18px; height: 18px; flex: none; margin: 2px 0 0; acce
 .adm-time { margin-top: 14px !important; font-size: 13px !important; }
 .adm.gone { opacity: .5; }
 @media (max-width: 640px) { .adm-meta { text-align: left; } .adm-search { flex-direction: column; } }
+
+/* the mail may land in spam: a visible note on the check-mail page */
+.spam-note {
+	margin: 22px 0 28px;
+	padding: 14px 18px;
+	border: 1px solid rgba(255, 200, 120, 0.35);
+	border-radius: 14px;
+	background: rgba(255, 200, 120, 0.07);
+	color: var(--text);
+	font-size: 15px;
+	line-height: 1.55;
+}
+.spam-note b { color: #ffd28a; }
