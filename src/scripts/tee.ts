@@ -1,4 +1,4 @@
-import { REDUCED, TITLE_COLORS, TITLES } from './config';
+import { LIGHT, REDUCED, TITLE_COLORS, TITLES } from './config';
 import { SKINS } from './skins';
 
 // ---- the hero: a tee dashes in, shows its title, jumps and dashes off, with real motion blur ----
@@ -52,10 +52,10 @@ export function hero(canvas: HTMLCanvasElement): () => void {
 	let W = 0, H = 0, dpr = 1, raf = 0, alive = true;
 	const LOOP = 6.2;
 	const SHUTTER = 1 / 30;
-	const SUB = 16;
+	const SUB = LIGHT ? 6 : 16;
 
 	function resize() {
-		dpr = Math.min(window.devicePixelRatio || 1, 2);
+		dpr = Math.min(window.devicePixelRatio || 1, LIGHT ? 1.5 : 2);
 		W = canvas.parentElement.clientWidth;
 		H = canvas.clientHeight || 300;
 		canvas.style.width = `${W}px`;
@@ -93,8 +93,17 @@ export function hero(canvas: HTMLCanvasElement): () => void {
 		return { x, y, look, eyes, k };
 	}
 
+	// draw only while the canvas is on screen
+	let visible = true;
+	const seen = new IntersectionObserver(([e]) => (visible = e.isIntersecting));
+	seen.observe(canvas);
+
 	function frame(now: number) {
 		if (!alive) return;
+		if (!visible || document.hidden) {
+			raf = requestAnimationFrame(frame);
+			return;
+		}
 		const t = now / 1000;
 		const S = W > 600 ? 92 : 72;
 		const ground = H - 40;
@@ -148,6 +157,7 @@ export function hero(canvas: HTMLCanvasElement): () => void {
 		alive = false;
 		cancelAnimationFrame(raf);
 		window.removeEventListener('resize', resize);
+		seen.disconnect();
 	};
 }
 

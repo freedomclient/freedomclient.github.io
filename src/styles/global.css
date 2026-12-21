@@ -328,3 +328,10 @@ label.check input { width: 18px; height: 18px; flex: none; margin: 2px 0 0; acce
 .btn.danger:hover { background: rgba(255,110,100,.08); border-color: #ff8a80; }
 .ph h1 { overflow-wrap: anywhere; hyphens: auto; }
 @media (max-width: 640px) { .ph h1 { font-size: clamp(34px, 10.5vw, 48px); } }
+
+/* phones and tablets: no blur behind the header, the orbs stand still */
+@media (hover: none), (max-width: 900px) {
+	header { background: rgba(20, 20, 22, .96); -webkit-backdrop-filter: none; backdrop-filter: none; }
+	.orb, .ph::after { animation: none; transition: none; }
+	body { background-attachment: scroll; }
+}

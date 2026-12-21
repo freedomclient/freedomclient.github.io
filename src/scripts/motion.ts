@@ -1,4 +1,4 @@
-import { REDUCED } from './config';
+import { LIGHT, REDUCED } from './config';
 import { num } from './util';
 
 // ---- motion blur ----
@@ -9,6 +9,17 @@ let fxCount = 0;
 export function slideIn(el: HTMLElement, { delay = 0, dx = 90, dy = 0, duration = 750 } = {}) {
 	if (REDUCED) {
 		el.style.opacity = '1';
+		return;
+	}
+	if (LIGHT) {
+		// on phones: only transform and opacity, which the GPU does for free
+		el.style.transform = `translate(${dx * 0.5}px, ${dy * 0.5}px)`;
+		setTimeout(() => {
+			el.style.transition = `transform ${duration}ms cubic-bezier(.2,.8,.2,1), opacity ${duration * 0.6}ms`;
+			el.style.transform = 'none';
+			el.style.opacity = '1';
+			setTimeout(() => (el.style.transition = el.style.transform = ''), duration + 50);
+		}, delay);
 		return;
 	}
 	const id = `mb${fxCount++}`;

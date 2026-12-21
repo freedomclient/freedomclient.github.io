@@ -2,7 +2,7 @@
 // turning slowly, following the pointer, with feathers falling around it
 import * as THREE from 'three';
 import { SVGLoader } from 'three/examples/jsm/loaders/SVGLoader.js';
-import { REDUCED } from './config';
+import { LIGHT, REDUCED } from './config';
 
 // the logo, in a 1000x1000 box (same paths as the Discord eagle)
 const HEAD = 'M 352 790 C 318 660 322 500 395 410 C 455 345 560 326 645 346 C 690 357 712 366 732 382 L 728 520 C 690 565 650 585 625 600 C 600 650 615 720 660 790 C 630 772 610 760 596 742 C 590 770 580 790 568 808 C 552 780 540 765 528 752 C 520 780 506 800 488 816 C 476 790 466 772 452 760 C 442 785 428 800 410 812 C 404 790 396 775 382 762 C 376 776 366 784 352 790 Z';
@@ -25,15 +25,15 @@ function solid(d: string, depth: number, bevel: number, material: THREE.Material
 		bevelEnabled: true,
 		bevelThickness: bevel,
 		bevelSize: bevel * 0.8,
-		bevelSegments: 6,
-		curveSegments: 40,
+		bevelSegments: LIGHT ? 3 : 6,
+		curveSegments: LIGHT ? 20 : 40,
 	});
 	return new THREE.Mesh(geometry, material);
 }
 
 export function eagle(canvas: HTMLCanvasElement): () => void {
-	const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
-	renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+	const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: !LIGHT, powerPreference: 'low-power' });
+	renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, LIGHT ? 1.5 : 2));
 	renderer.outputColorSpace = THREE.SRGBColorSpace;
 	renderer.toneMapping = THREE.ACESFilmicToneMapping;
 
@@ -79,7 +79,7 @@ export function eagle(canvas: HTMLCanvasElement): () => void {
 	featherGeometry.translate(-50, -150, 0);
 	featherGeometry.scale(0.55, -0.55, 0.55);
 	const featherMaterial = new THREE.MeshStandardMaterial({ color: 0xb4b4bc, roughness: 0.85, side: THREE.DoubleSide, transparent: true, opacity: 0.75 });
-	const feathers = Array.from({ length: 9 }, (_, i) => {
+	const feathers = Array.from({ length: LIGHT ? 5 : 9 }, (_, i) => {
 		const mesh = new THREE.Mesh(featherGeometry, featherMaterial);
 		scene.add(mesh);
 		return { mesh, x: (((i * 397) % 1000) / 1000 - 0.5) * 1300, z: -300 - ((i * 211) % 500), speed: 40 + ((i * 53) % 40), phase: i * 1.7, spin: 0.4 + ((i * 31) % 10) / 15 };
@@ -105,10 +105,19 @@ export function eagle(canvas: HTMLCanvasElement): () => void {
 	};
 	window.addEventListener('pointermove', onMove);
 
-	let raf = 0, alive = true;
+	// draw only while it is on screen; phones get 30 fps
+	let visible = true;
+	const seen = new IntersectionObserver(([e]) => (visible = e.isIntersecting));
+	seen.observe(canvas);
+	let raf = 0, alive = true, odd = false;
 	const start = performance.now();
 	function frame(now: number) {
 		if (!alive) return;
+		odd = !odd;
+		if (!visible || document.hidden || (LIGHT && odd)) {
+			raf = requestAnimationFrame(frame);
+			return;
+		}
 		const t = (now - start) / 1000;
 		mx += (tx - mx) * 0.04;
 		my += (ty - my) * 0.04;
@@ -133,6 +142,7 @@ export function eagle(canvas: HTMLCanvasElement): () => void {
 		alive = false;
 		cancelAnimationFrame(raf);
 		observer.disconnect();
+		seen.disconnect();
 		window.removeEventListener('pointermove', onMove);
 		scene.traverse((o) => {
 			if (o instanceof THREE.Mesh) o.geometry.dispose();

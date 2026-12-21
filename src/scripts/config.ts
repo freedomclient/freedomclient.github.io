@@ -8,6 +8,8 @@ export const TITLES = ['Нуб', 'Новичок', 'Игрок', 'Опытный
 export const TITLE_SCORES = [0, 10, 50, 150, 400, 1000, 2500];
 export const TITLE_COLORS = ['#bfbfbf', '#b3f2b3', '#66e673', '#66bfff', '#bf80ff', '#ffa633', '#ff4040'];
 export const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// phones and tablets: lighter effects (fewer motion blur samples, no SVG blur, 30 fps 3D)
+export const LIGHT = matchMedia('(hover: none), (max-width: 900px)').matches;
 export const ERRORS: Record<string, string> = {
 	bad_email: 'Проверь адрес почты.',
 	bad_nick: 'Ник: от 1 до 15 байт (как в DDNet), без пробелов в начале и в конце.',
