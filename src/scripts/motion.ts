@@ -54,15 +54,6 @@ export function parallax(card: HTMLElement | null) {
 	});
 	card.addEventListener('pointerleave', () => orbs.forEach((o) => (o.style.translate = '0 0')));
 }
-// liquid glass buttons: the light follows the pointer
-document.addEventListener('pointermove', (e) => {
-	const b = e.target instanceof Element ? e.target.closest<HTMLElement>('.btn, nav a.acc') : null;
-	if (!b) return;
-	const r = b.getBoundingClientRect();
-	b.style.setProperty('--mx', `${e.clientX - r.left}px`);
-	b.style.setProperty('--my', `${e.clientY - r.top}px`);
-});
-
 export function reveals(root: ParentNode = document.getElementById('app')!) {
 	if (observer) observer.disconnect();
 	const items = [...root.querySelectorAll<HTMLElement>('.rv')];

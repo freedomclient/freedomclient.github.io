@@ -8,6 +8,7 @@ export interface Player {
 	saves: number;
 	aleds: number;
 	runs: number;
+	freezes?: number;
 	hours: number;
 	online?: boolean;
 	linked?: boolean;

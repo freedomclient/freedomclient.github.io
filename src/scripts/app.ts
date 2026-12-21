@@ -1,4 +1,4 @@
-import { API, DOWNLOAD, DISCORD, GITHUB, TITLES, TITLE_SCORES, REDUCED, VERSION } from './config';
+import { API, DOWNLOAD, DISCORD, GITHUB, TITLES, TITLE_SCORES, TITLE_COLORS, REDUCED } from './config';
 import { FEATURES } from './features';
 import { SKINS } from './skins';
 import { esc, num, hours, title, nickLink, err } from './util';
@@ -12,6 +12,19 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 let me: Account | null | undefined = undefined; // undefined: not asked yet, null: signed out
 
 let heroStop: (() => void) | null = null;
+let eagleStop: (() => void) | null = null;
+let eagleToken = 0;
+// three.js is big: load it only for the home page, after the rest is on screen
+function startEagle(canvas: HTMLCanvasElement) {
+	const token = eagleToken;
+	import('./eagle')
+		.then(({ eagle }) => {
+			if (token !== eagleToken || !canvas.isConnected) return;
+			eagleStop = eagle(canvas);
+			canvas.classList.add('on');
+		})
+		.catch(() => canvas.remove()); // no WebGL: the page works without the eagle
+}
 async function api(path: string, body?: unknown): Promise<ApiResult> {
 	const headers: Record<string, string> = {};
 	const options: RequestInit = { headers };
@@ -98,7 +111,8 @@ function ladderTees() {
 			canvas.height = h * dpr;
 			const c = canvas.getContext('2d')!;
 			c.setTransform(dpr, 0, 0, dpr, 0, 0);
-			paintTee(c, images[k], w / 2, h - 4, Math.min(56, h * 0.62), 0.6, 0, 0, k, false, false);
+			const big = canvas.dataset.big !== undefined;
+			paintTee(c, images[k], w / 2, big ? h * 0.86 : h - 4, big ? h * 0.52 : Math.min(56, h * 0.62), 0.6, 0, 0, k, false, false);
 		};
 		if (images[k].complete) draw();
 		else images[k].addEventListener('load', draw);
@@ -114,7 +128,7 @@ const pages: Record<string, Page> = {
 		app.innerHTML = `
 			<div class="hero">
 				<div class="deco" aria-hidden="true">
-					<i class="orb o1" data-p="26"></i><i class="orb o2" data-p="60"></i><i class="orb o3" data-p="14"></i>
+					<i class="orb o2" data-p="60"></i><i class="orb o3" data-p="14"></i>
 					<i class="dots d1"></i><i class="dots d2"></i>
 					<svg class="planes" viewBox="0 0 600 300" preserveAspectRatio="none"><defs>
 						<linearGradient id="pl1" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity=".09"/></linearGradient>
@@ -123,7 +137,8 @@ const pages: Record<string, Page> = {
 						<polygon points="0,300 600,0 600,300" fill="url(#pl1)"/><polygon points="160,300 600,120 600,300" fill="url(#pl2)"/>
 						<line x1="0" y1="300" x2="600" y2="0" stroke="url(#pe)" stroke-width="1.2" vector-effect="non-scaling-stroke"/></svg>
 				</div>
-				<div class="rv" data-dx="-60">${label(1, `DDNet-клиент · версия ${VERSION}`)}</div>
+				<canvas id="eagle" class="eagle3d" aria-label="Орёл FreedomClient"></canvas>
+				<div class="rv" data-dx="-60">${label(1, 'DDNet-клиент')}</div>
 				<h1><span class="rv" data-d="40" data-dx="-180">Freedom</span><span class="rv" data-d="120" data-dx="-180">Client</span></h1>
 				<p class="tag rv" data-d="180" data-dx="-120">Быстрый. Честный. Свободный.</p>
 				<div class="hero-bottom">
@@ -160,6 +175,7 @@ const pages: Record<string, Page> = {
 				<div class="row rv" data-d="100" data-dx="-60">${me ? '<a class="btn main" href="#/me">Мой аккаунт <span class="arr">→</span></a>' : '<a class="btn main" href="#/register">Создать аккаунт <span class="arr">→</span></a><a class="btn" href="#/titles">Титулы</a>'}</div>
 			</div>`;
 		heroStop = hero($<HTMLCanvasElement>('hero'));
+		startEagle($<HTMLCanvasElement>('eagle'));
 		parallax(app.querySelector<HTMLElement>('.hero'));
 		reveals();
 		const [summary, top] = await Promise.all([api('/v1/summary'), api('/v1/top?by=score'), loadMe()]);
@@ -236,13 +252,9 @@ const pages: Record<string, Page> = {
 			app.innerHTML = `<div class="simple"><h1>${esc(nick)}</h1><p class="lead">Такого аккаунта нет.</p><a class="btn" href="#/top">← Лидерборд</a></div>`;
 			return;
 		}
-		const p = r.player;
-		app.innerHTML = `${pageHead(3, `Игрок${p.rank ? ` · #${p.rank}` : ''}${p.online ? ' · сейчас в игре' : ''}`, esc(p.nick), '')}
-			<p class="rv" data-d="120" data-dx="-60" style="margin:28px 0 0;font-size:22px">${title(p.title)}</p>
-			${statsGrid(p)}
-			<p class="muted small" style="margin:24px 0 96px">${p.linked || p.hours ? '' : 'Ещё не играл в FreedomClient под этим ником. '}Аккаунт с ${new Date(p.since * 1000).toLocaleDateString('ru-RU')}${p.seen ? ` · был в игре ${new Date(p.seen * 1000).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' })}` : ''}</p>`;
-		app.querySelectorAll<HTMLElement>('[data-n]').forEach((b) => countUp(b, Number(b.dataset.n)));
-		reveals();
+		const p: Player = r.player;
+		app.innerHTML = `${profile(p, 'Игрок')}<div style="height:96px"></div>`;
+		profileReady(p);
 	},
 
 	async register() {
@@ -363,10 +375,9 @@ const pages: Record<string, Page> = {
 	async me() {
 		setNav('account');
 		if (!(await loadMe(true))) return go('#/login');
-		const p = me;
-		app.innerHTML = `${pageHead(5, `Аккаунт · ${esc(p.email)}`, esc(p.nick), '')}
-			<p class="rv" data-d="120" data-dx="-60" style="margin:28px 0 0;font-size:22px">${title(p.title)}</p>
-			${statsGrid(p)}
+		const pub = await api(`/v1/player/${encodeURIComponent(me!.nick)}`);
+		const p: Account = { ...me!, ...(pub.player || {}) };
+		app.innerHTML = `${profile(p, `Мой аккаунт · ${esc(p.email)}`)}
 			<p class="muted" style="margin:24px 0 0">Статистика и часы идут в лидерборд сами, пока ты играешь в FreedomClient под ником <b style="color:var(--text)">${esc(p.nick)}</b>.</p>
 
 			<div class="sub" style="margin-top:56px;border-top:1px solid var(--line)">
@@ -392,8 +403,7 @@ const pages: Record<string, Page> = {
 				<div>${label(8, 'Ещё')}</div>
 				<div class="row"><a class="btn" href="#/u/${encodeURIComponent(p.nick)}">Публичный профиль <span class="arr">→</span></a><button class="btn" id="out">Выйти</button></div>
 			</div>`;
-		app.querySelectorAll<HTMLElement>('[data-n]').forEach((b) => countUp(b, Number(b.dataset.n)));
-		reveals();
+		profileReady(p);
 
 		const newKey = $<HTMLButtonElement>('newkey');
 		newKey.onclick = async () => {
@@ -426,13 +436,97 @@ const pages: Record<string, Page> = {
 };
 
 function statsGrid(p: Player) {
-	return `<div class="stats rv" data-d="180" data-dx="0" data-dy="40">
+	return `<div class="stats rv" data-d="120" data-dx="0" data-dy="40">
 		<div><b data-n="${p.score}">0</b><span>очки</span></div>
 		<div><b data-n="${p.saves}">0</b><span>сейвы</span></div>
 		<div><b data-n="${p.aleds}">0</b><span>аледы</span></div>
 		<div><b data-n="${p.runs}">0</b><span>забеги</span></div>
+		<div><b data-n="${p.freezes || 0}">0</b><span>фризы</span></div>
 		<div><b>${hours(p.hours)}</b><span>часов в клиенте</span></div>
 	</div>`;
+}
+
+const when = (t: number) => new Date(t * 1000).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
+const ago = (t: number) => {
+	const m = Math.max(0, Math.round((Date.now() / 1000 - t) / 60));
+	if (m < 2) return 'только что';
+	if (m < 60) return `${m} мин назад`;
+	if (m < 60 * 24) return `${Math.round(m / 60)} ч назад`;
+	return `${Math.round(m / 60 / 24)} дн назад`;
+};
+const per = (a: number, b: number) => (b > 0 ? (a / b).toLocaleString('ru-RU', { maximumFractionDigits: 2 }) : '—');
+const plural = (n: number, one: string, few: string, many: string) => {
+	const a = Math.abs(n) % 100, b = a % 10;
+	return a > 10 && a < 20 ? many : b === 1 ? one : b >= 2 && b <= 4 ? few : many;
+};
+
+// a whole profile: the card, the numbers, the way to the next title, where the points come from
+function profile(p: Player, kind: string) {
+	const t = p.title;
+	const next = t + 1 < TITLES.length ? t + 1 : -1;
+	const from = TITLE_SCORES[t], to = next >= 0 ? TITLE_SCORES[next] : from;
+	const progress = next >= 0 ? Math.min(1, (p.score - from) / (to - from)) : 1;
+	const fromSaves = p.saves, fromAleds = p.aleds * 3, fromRuns = Math.floor(p.runs / 5);
+	const sum = Math.max(fromSaves + fromAleds + fromRuns, 1);
+	const parts: [string, string, number][] = [
+		['Сейвы', '#9a9aa2', fromSaves],
+		['Аледы × 3', '#d8d8dc', fromAleds],
+		['Забеги ÷ 5', '#55555c', fromRuns],
+	];
+	const status = p.online ? '<span><span class="dot"></span>сейчас в игре</span>' : p.seen ? `<span><span class="dot off"></span>был в игре ${ago(p.seen)}</span>` : '<span><span class="dot off"></span>ещё не заходил с клиентом</span>';
+	return `<div class="pcard rv" data-dx="0" data-dy="30">
+			<div class="deco" aria-hidden="true"><i class="orb o1" data-p="20"></i><i class="dots d1"></i></div>
+			<div class="avatar"><canvas data-t="${t}" data-big></canvas></div>
+			<div>
+				${label(0, `${kind}${p.rank ? ` · #${p.rank} в топе` : ''}`).replace('<i>00</i>', '')}
+				<h1>${esc(p.nick)}</h1>
+				<div class="ttl">${title(t)}</div>
+				<div class="pmeta">${status}<span>аккаунт с ${when(p.since)}</span><span>${hours(p.hours)} ч в FreedomClient</span></div>
+			</div>
+		</div>
+		${statsGrid(p)}
+		<div class="grid2">
+			<div class="panel rv" data-d="60" data-dx="-60">
+				<span class="k">До следующего титула</span>
+				<h3>${next >= 0 ? `Ещё ${num(to - p.score)} ${plural(to - p.score, 'очко', 'очка', 'очков')} до <span class="t${next}">${TITLES[next]}</span>` : 'Максимальный титул. Дальше только слава.'}</h3>
+				<div class="prog"><i data-w="${(progress * 100).toFixed(1)}" style="background:${TITLE_COLORS[t]}"></i></div>
+				<div class="legend"><div><span>${num(p.score)} из ${num(to)}</span><b>${Math.floor(progress * 100)}%</b></div></div>
+				<div class="steps">${TITLES.map((n, i) => `<span class="${i <= t ? 'got' : ''}${i === t ? ' now' : ''}" style="${i <= t ? `color:${TITLE_COLORS[i]}` : ''}">${n}</span>`).join('')}</div>
+			</div>
+			<div class="panel rv" data-d="120" data-dx="60">
+				<span class="k">Откуда очки</span>
+				<h3>${num(p.score)} ${plural(p.score, 'очко', 'очка', 'очков')}</h3>
+				<div class="split">${parts.map(([, c, v]) => (v > 0 ? `<i style="width:${(v / sum) * 100}%;background:${c}"></i>` : '')).join('')}</div>
+				<div class="legend">${parts.map(([n, c, v]) => `<div><span><em style="background:${c}"></em>${n}</span><b>${num(v)}</b></div>`).join('')}</div>
+			</div>
+		</div>
+		<div class="grid3">
+			<div class="panel rv" data-dx="-40"><span class="k">Место</span><div class="big-n" id="pct">${p.rank ? `#${p.rank}` : '—'}</div><p class="muted small" id="pct-t">${p.rank ? 'в общем топе по очкам' : 'появится после первых забегов'}</p></div>
+			<div class="panel rv" data-d="80" data-dx="0" data-dy="30"><span class="k">За один забег</span><div class="big-n">${per(p.saves, p.runs)}</div><p class="muted small">сейвов, и ${per(p.aleds, p.runs)} аледа</p></div>
+			<div class="panel rv" data-d="160" data-dx="40"><span class="k">За час игры</span><div class="big-n">${per(p.score, p.hours)}</div><p class="muted small">очков в среднем</p></div>
+		</div>
+		${p.rank ? `<div class="panel near rv" data-dx="0" data-dy="30"><span class="k">Рядом в лидерборде</span><div id="near" style="margin-top:12px"></div></div>` : ''}`;
+}
+
+// after the profile is on the page: numbers, bars, the tee, the neighbours
+async function profileReady(p: Player) {
+	app.querySelectorAll<HTMLElement>('[data-n]').forEach((b) => countUp(b, Number(b.dataset.n)));
+	ladderTees();
+	parallax(app.querySelector<HTMLElement>('.pcard'));
+	reveals();
+	setTimeout(() => app.querySelectorAll<HTMLElement>('.prog i').forEach((i) => (i.style.width = `${i.dataset.w}%`)), 400);
+	if (!p.rank) return;
+	const page = Math.floor((p.rank - 1) / 50);
+	const r = await api(`/v1/top?by=score&page=${page}`);
+	const box = document.getElementById('near');
+	if (!box || !r.players) return;
+	const at = (r.players as Player[]).findIndex((x) => x.nick === p.nick);
+	const near = (r.players as Player[]).slice(Math.max(0, at - 2), at + 3);
+	box.innerHTML = leaderTable(near, p.nick);
+	if (r.total > 1) {
+		const better = Math.round(((r.total - p.rank) / (r.total - 1)) * 100);
+		document.getElementById('pct-t')!.textContent = better > 0 ? `выше, чем ${better}% игроков из ${num(r.total)}` : `из ${num(r.total)} игроков в топе`;
+	}
 }
 
 function formPage(n: number, k: string, h: string, lead: string, formHtml: string) {
@@ -489,6 +583,8 @@ function route() {
 	pendingExtra = undefined;
 	const show = () => {
 		if (heroStop) heroStop(), (heroStop = null);
+		if (eagleStop) eagleStop(), (eagleStop = null);
+		eagleToken++;
 		window.scrollTo(0, 0);
 		app.classList.remove('out');
 		if (parts[0] === 'u' && parts[1]) return pages.user(params, decodeURIComponent(parts.slice(1).join('/')));

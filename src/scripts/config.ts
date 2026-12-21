@@ -22,4 +22,3 @@ export const ERRORS: Record<string, string> = {
 	signed_out: 'Нужно войти.',
 };
 
-export const VERSION = '2.02';
