@@ -19,6 +19,23 @@ export interface Player {
 export interface Account extends Player {
 	email: string;
 	has_key: boolean;
+	admin?: boolean;
+}
+
+// an account as the admin panel sees it
+export interface AdminAccount {
+	id: number;
+	nick: string;
+	email: string;
+	verified: boolean;
+	created: number;
+	seen: number | null;
+	score: number;
+	saves: number;
+	aleds: number;
+	runs: number;
+	has_key: boolean;
+	hours: number;
 }
 
 // every answer is either the data or { error: code }

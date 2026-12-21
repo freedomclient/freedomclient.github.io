@@ -4,7 +4,7 @@ import { SKINS } from './skins';
 import { esc, num, hours, title, nickLink, err } from './util';
 import { parallax, reveals, countUp } from './motion';
 import { paintTee, hero } from './tee';
-import type { Account, ApiResult, Player } from './types';
+import type { Account, AdminAccount, ApiResult, Player } from './types';
 import type { FeatureItem } from './features';
 import { CONTACT, PRIVACY, TERMS, UPDATED } from './legal';
 
@@ -58,6 +58,7 @@ async function loadMe(force = false): Promise<Account | null> {
 	const nav = $<HTMLAnchorElement>('nav-account');
 	nav.textContent = me ? me.nick : 'Войти';
 	nav.href = me ? '#/me' : '#/login';
+	$('nav-admin').hidden = !me?.admin;
 	return me ?? null;
 }
 
@@ -318,6 +319,80 @@ const pages: Record<string, Page> = {
 		reveals();
 	},
 
+	async admin(params) {
+		setNav('admin');
+		if (!(await loadMe(true))) return go('#/login');
+		if (!me!.admin) {
+			app.innerHTML = simple('Нет доступа', '<p class="lead">Эта страница только для админов.</p>');
+			return reveals();
+		}
+		const q = params.get('q') || '';
+		app.innerHTML = `${pageHead(0, 'Админ', 'Аккаунты', 'Поиск по нику, почте или номеру. Здесь можно сменить ник игроку или удалить фейковый аккаунт.').replace('<i>00</i>', '')}
+			<form class="adm-search rv" id="as" data-dx="0" data-dy="20"><input name="q" placeholder="Ник, почта или номер" value="${esc(q)}" autocomplete="off"><button class="btn main">Найти</button></form>
+			<p class="k" id="adm-total" style="margin:22px 0 0"></p>
+			<div id="adm-list" class="adm-list"></div><div style="height:96px"></div>`;
+		reveals();
+		$<HTMLFormElement>('as').onsubmit = (e) => {
+			e.preventDefault();
+			const value = String(new FormData(e.target as HTMLFormElement).get('q') || '').trim();
+			go(value ? `#/admin?q=${encodeURIComponent(value)}` : '#/admin');
+		};
+		const r = await api('/v1/me/admin/search', { q });
+		const list = $('adm-list');
+		if (r.error) return void (list.innerHTML = `<p class="empty">${r.error === 'not_found' ? 'Админка ещё не включена на сервере: обнови Worker в Cloudflare.' : esc(err(r.error))}</p>`);
+		$('adm-total').textContent = `${q ? `Найдено: ${r.accounts.length}` : 'Последние 50'} · всего аккаунтов ${num(r.total)}`;
+		const accounts = r.accounts as AdminAccount[];
+		if (!accounts.length) return void (list.innerHTML = '<p class="empty">Никого не нашли.</p>');
+		list.innerHTML = accounts
+			.map(
+				(a) => `<div class="adm panel" data-id="${a.id}">
+				<div class="adm-head">
+					<div><a class="adm-nick" href="#/u/${encodeURIComponent(a.nick)}">${esc(a.nick)}</a> <span class="muted small">#${a.id}</span>
+					<div class="muted small">${esc(a.email)}${a.verified ? '' : ' · <span style="color:#ff8a80">почта не подтверждена</span>'}${a.has_key ? ' · ключ' : ''}</div></div>
+					<div class="muted small adm-meta">с ${when(a.created)}${a.seen ? ` · был ${ago(a.seen)}` : ''}<br>${num(a.score)} очк · ${hours(a.hours)} ч</div>
+				</div>
+				<div class="adm-actions">
+					<input class="adm-new" value="${esc(a.nick)}" maxlength="15" aria-label="Новый ник">
+					<button class="btn" data-act="nick">Сменить ник</button>
+					<button class="btn danger" data-act="delete">Удалить</button>
+				</div>
+				<label class="check adm-time"><input type="checkbox" class="adm-wipe"><span>При удалении стереть и часы этого ника (если ник фейковый, часы обычно принадлежат настоящему игроку: не стирай)</span></label>
+				<div class="msg"></div>
+			</div>`
+			)
+			.join('');
+		list.querySelectorAll<HTMLElement>('.adm').forEach((card) => {
+			const id = Number(card.dataset.id);
+			const a = accounts.find((x) => x.id === id)!;
+			const out = card.querySelector<HTMLElement>('.msg')!;
+			const show = (text: string, ok: boolean) => ((out.textContent = text), (out.className = `msg ${ok ? 'ok' : 'err'}`));
+			card.querySelector<HTMLButtonElement>('[data-act="nick"]')!.onclick = async (e) => {
+				const button = e.currentTarget as HTMLButtonElement;
+				const nick = card.querySelector<HTMLInputElement>('.adm-new')!.value.trim();
+				if (!nick || nick === a.nick) return show('Впиши новый ник.', false);
+				if (!confirm(`Сменить ник ${a.nick} → ${nick}? Часы старого ника перейдут на новый.`)) return;
+				button.disabled = true;
+				const res = await api('/v1/me/admin/nick', { id, nick });
+				button.disabled = false;
+				if (res.error) return show(res.error === 'nick_taken' ? 'Этот ник уже занят другим аккаунтом.' : err(res.error), false);
+				a.nick = res.nick;
+				card.querySelector<HTMLAnchorElement>('.adm-nick')!.textContent = res.nick;
+				card.querySelector<HTMLAnchorElement>('.adm-nick')!.href = `#/u/${encodeURIComponent(res.nick)}`;
+				show(`Готово, теперь ник ${res.nick}.`, true);
+			};
+			card.querySelector<HTMLButtonElement>('[data-act="delete"]')!.onclick = async (e) => {
+				const button = e.currentTarget as HTMLButtonElement;
+				const wipe = card.querySelector<HTMLInputElement>('.adm-wipe')!.checked;
+				if (!confirm(`Удалить аккаунт ${a.nick} (${a.email}) навсегда?${wipe ? ' Часы ника тоже сотрутся.' : ''}`)) return;
+				button.disabled = true;
+				const res = await api('/v1/me/admin/delete', { id, with_time: wipe });
+				if (res.error) return (button.disabled = false), show(err(res.error), false);
+				card.classList.add('gone');
+				card.innerHTML = `<p class="muted" style="margin:0">Аккаунт ${esc(a.nick)} удалён.</p>`;
+			};
+		});
+	},
+
 	async privacy() {
 		setNav('');
 		app.innerHTML = legalPage('Политика конфиденциальности', 'Какие данные собирают сайт и клиент, зачем, сколько хранят и как их удалить.', PRIVACY);
@@ -416,7 +491,7 @@ const pages: Record<string, Page> = {
 
 			<div class="sub">
 				<div>${label(8, 'Ещё')}</div>
-				<div class="row"><a class="btn" href="#/u/${encodeURIComponent(p.nick)}">Публичный профиль <span class="arr">→</span></a><button class="btn" id="out">Выйти</button></div>
+				<div class="row"><a class="btn" href="#/u/${encodeURIComponent(p.nick)}">Публичный профиль <span class="arr">→</span></a>${p.admin ? '<a class="btn" href="#/admin">Админ-панель <span class="arr">→</span></a>' : ''}<button class="btn" id="out">Выйти</button></div>
 			</div>
 
 			<div class="sub">
@@ -648,6 +723,6 @@ function route() {
 }
 
 // a reload always opens the home page; links from emails (verify, reset) still work
-if (!/^#\/(verify|reset|privacy|terms)\b/.test(location.hash) && location.hash && location.hash !== '#/') history.replaceState(null, '', location.pathname + location.search + '#/');
+if (!/^#\/(verify|reset|privacy|terms|admin)\b/.test(location.hash) && location.hash && location.hash !== '#/') history.replaceState(null, '', location.pathname + location.search + '#/');
 window.addEventListener('hashchange', route);
 route();

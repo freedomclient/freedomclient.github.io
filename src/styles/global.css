@@ -335,3 +335,16 @@ label.check input { width: 18px; height: 18px; flex: none; margin: 2px 0 0; acce
 	.orb, .ph::after { animation: none; transition: none; }
 	body { background-attachment: scroll; }
 }
+
+/* admin panel */
+.adm-search { display: flex; gap: 10px; max-width: 640px; }
+.adm-search input { flex: 1 1 auto; min-height: 52px; }
+.adm-list { display: grid; gap: 12px; margin-top: 18px; }
+.adm-head { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.adm-nick { font-size: 22px; font-weight: 700; letter-spacing: -.02em; }
+.adm-meta { text-align: right; }
+.adm-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+.adm-actions input { flex: 1; min-width: 160px; height: 48px; }
+.adm-time { margin-top: 14px !important; font-size: 13px !important; }
+.adm.gone { opacity: .5; }
+@media (max-width: 640px) { .adm-meta { text-align: left; } .adm-search { flex-direction: column; } }
