@@ -301,22 +301,31 @@ const pages: Record<string, Page> = {
 
 	async verify(params) {
 		setNav('account');
-		app.innerHTML = simple('Проверяем…', '');
-		const r = await api('/v1/auth/verify', { token: params.get('t') || '' });
-		if (r.error === 'nick_taken') {
-			app.innerHTML = simple('Ник уже заняли', `<p class="lead">Кто-то подтвердил этот ник раньше тебя.</p><p style="margin-top:28px"><a class="btn main" href="#/register">Другой ник <span class="arr">→</span></a></p>`);
-			return reveals();
-		}
-		if (!r.token) {
-			app.innerHTML = simple('Ссылка не подошла', `<p class="lead">Она устарела или уже использована.</p><div class="row" style="margin-top:28px"><a class="btn main" href="#/login">Войти</a><a class="btn" href="#/register">Регистрация</a></div>`);
-			return reveals();
-		}
-		localStorage.setItem('fc_token', r.token);
-		history.replaceState(null, '', '#/verified');
-		await loadMe(true);
-		app.innerHTML = simple('Почта подтверждена', `<p class="lead">Ник <b style="color:var(--text)">${esc(r.nick)}</b> теперь твой. Играй в FreedomClient под ним, и статистика с часами пойдут в лидерборд сами.</p>
-			<p style="margin-top:28px"><a class="btn main" href="#/me">В аккаунт <span class="arr">→</span></a></p>`);
-		reveals();
+		// the password shows that the letter is about your own registration, not about one somebody made with your address
+		app.innerHTML = formPage(5, 'Аккаунт', 'Почта', 'Введи пароль, который указал при регистрации. Если ты не регистрировался, просто закрой страницу.', `
+			<form class="form" id="f">
+				<label>Пароль</label><input name="password" type="password" autocomplete="current-password" required>
+				<button class="btn main">Подтвердить почту <span class="arr">→</span></button><div class="msg" id="m"></div>
+				<p class="small muted" style="margin-top:24px">Забыл пароль? <a class="ul" href="#/register">Зарегистрируйся заново</a></p>
+			</form>`);
+		form(async (data) => {
+			const r = await api('/v1/auth/verify', { token: params.get('t') || '', password: data.password });
+			if (r.error === 'nick_taken') {
+				app.innerHTML = simple('Ник уже заняли', `<p class="lead">Кто-то подтвердил этот ник раньше тебя.</p><p style="margin-top:28px"><a class="btn main" href="#/register">Другой ник <span class="arr">→</span></a></p>`);
+				return reveals();
+			}
+			if (r.error === 'bad_token' || r.error === 'email_taken') {
+				app.innerHTML = simple('Ссылка не подошла', `<p class="lead">Она устарела или уже использована.</p><div class="row" style="margin-top:28px"><a class="btn main" href="#/login">Войти</a><a class="btn" href="#/register">Регистрация</a></div>`);
+				return reveals();
+			}
+			if (!r.token) return fail(err(r.error));
+			localStorage.setItem('fc_token', r.token);
+			history.replaceState(null, '', '#/verified');
+			await loadMe(true);
+			app.innerHTML = simple('Почта подтверждена', `<p class="lead">Ник <b style="color:var(--text)">${esc(r.nick)}</b> теперь твой. Играй в FreedomClient под ним, и статистика с часами пойдут в лидерборд сами.</p>
+				<p style="margin-top:28px"><a class="btn main" href="#/me">В аккаунт <span class="arr">→</span></a></p>`);
+			reveals();
+		});
 	},
 
 	async admin(params) {
