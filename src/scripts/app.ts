@@ -537,7 +537,17 @@ const pages: Record<string, Page> = {
 			</div>
 
 			<div class="sub">
-				<div>${label(7, 'Пароль')}</div>
+				<div>${label(7, 'Ник')}</div>
+				<form class="form" id="nickf">
+					<p class="muted" style="margin-top:0">Поинты и титул остаются на аккаунте, часы переходят на новый ник. Менять можно раз в 7 дней. Не забудь поставить тот же ник в клиенте.</p>
+					<label>Новый ник</label><input name="nick" maxlength="15" value="${esc(p.nick)}" autocomplete="off" required>
+					<label>Пароль</label><input name="password" type="password" autocomplete="current-password" required>
+					<button class="btn">Сменить ник</button><div class="msg" id="nm"></div>
+				</form>
+			</div>
+
+			<div class="sub">
+				<div>${label(8, 'Пароль')}</div>
 				<form class="form" id="f">
 					<label style="margin-top:0">Текущий пароль</label><input name="old" type="password" autocomplete="current-password" required>
 					<label>Новый пароль</label><input name="password" type="password" minlength="8" autocomplete="new-password" required>
@@ -546,12 +556,12 @@ const pages: Record<string, Page> = {
 			</div>
 
 			<div class="sub">
-				<div>${label(8, 'Ещё')}</div>
+				<div>${label(9, 'Ещё')}</div>
 				<div class="row"><a class="btn" href="#/u/${encodeURIComponent(p.nick)}">Публичный профиль <span class="arr">→</span></a>${p.admin ? '<a class="btn" href="#/admin">Админ-панель <span class="arr">→</span></a>' : ''}<button class="btn" id="out">Выйти</button></div>
 			</div>
 
 			<div class="sub">
-				<div>${label(9, 'Удалить аккаунт')}</div>
+				<div>${label(10, 'Удалить аккаунт')}</div>
 				<form class="form" id="del">
 					<p class="muted" style="margin-top:0">Удалятся почта, пароль, статистика, ключ, сессии и часы ника <b style="color:var(--text)">${esc(p.nick)}</b>. Вернуть их будет нельзя, а ник освободится.</p>
 					<label>Пароль</label><input name="password" type="password" autocomplete="current-password" required>
@@ -574,6 +584,31 @@ const pages: Record<string, Page> = {
 				<p class="small muted" style="margin-top:16px">В клиенте: Настройки → FreedomClient → Титулы → «Ключ защиты ника». Или в консоли (F1):<br><code>fc_account_key ${esc(r.key)}</code></p>
 			</div>`;
 			document.getElementById('copy').onclick = () => navigator.clipboard.writeText(r.key).then(() => (document.getElementById('copy').textContent = 'Скопировано'));
+		};
+		const nickForm = $<HTMLFormElement>('nickf');
+		nickForm.onsubmit = async (e) => {
+			e.preventDefault();
+			const nm = $('nm');
+			const data = new FormData(nickForm);
+			const nick = String(data.get('nick') || '').trim();
+			if (!nick || nick === p.nick) return void ((nm.className = 'msg err'), (nm.textContent = 'Впиши новый ник.'));
+			if (!confirm(`Сменить ник ${p.nick} → ${nick}? Следующая смена будет доступна через 7 дней.`)) return;
+			const button = nickForm.querySelector('button')!;
+			button.disabled = true;
+			const r = await api('/v1/me/nick', { nick, password: data.get('password') });
+			button.disabled = false;
+			if (r.ok) {
+				await loadMe(true);
+				go('#/me');
+				return;
+			}
+			nm.className = 'msg err';
+			nm.textContent =
+				r.error === 'wrong_login' ? 'Неверный пароль.'
+				: r.error === 'nick_cooldown' ? `Ник можно менять раз в 7 дней. Следующая смена: ${new Date(r.until * 1000).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}.`
+				: r.error === 'same_nick' ? 'Это и так твой ник.'
+				: r.error === 'not_found' ? 'Смена ника ещё не включена на сервере.'
+				: err(r.error);
 		};
 		const del = $<HTMLFormElement>('del');
 		del.onsubmit = async (e) => {
