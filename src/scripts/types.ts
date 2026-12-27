@@ -9,6 +9,7 @@ export interface Player {
 	aleds: number;
 	runs: number;
 	freezes?: number;
+	bonus?: number;
 	hours: number;
 	online?: boolean;
 	linked?: boolean;
@@ -34,6 +35,7 @@ export interface AdminAccount {
 	saves: number;
 	aleds: number;
 	runs: number;
+	bonus?: number;
 	has_key: boolean;
 	hours: number;
 }

@@ -370,6 +370,10 @@ const pages: Record<string, Page> = {
 					<button class="btn" data-act="email">Сменить почту</button>
 				</div>
 				<div class="adm-actions">
+					<input class="adm-pts" type="number" step="1" placeholder="Поинты, напр. 350 или -50" aria-label="Сколько поинтов добавить">
+					<button class="btn" data-act="points-add">Добавить поинты</button>
+				</div>
+				<div class="adm-actions">
 					<button class="btn" data-act="hours">Очистить часы</button>
 					<button class="btn" data-act="points">Очистить поинты</button>
 				</div>
@@ -422,6 +426,20 @@ const pages: Record<string, Page> = {
 				else a.score = 0;
 				stats();
 				show(what === 'hours' ? 'Часы обнулены.' : 'Поинты обнулены, дальше считаются с нуля.', true);
+			};
+			card.querySelector<HTMLButtonElement>('[data-act="points-add"]')!.onclick = async (e) => {
+				const button = e.currentTarget as HTMLButtonElement;
+				const add = Math.trunc(Number(card.querySelector<HTMLInputElement>('.adm-pts')!.value));
+				if (!add) return show('Впиши, сколько поинтов добавить (минус, чтобы убрать).', false);
+				if (!confirm(`${add > 0 ? 'Добавить' : 'Убрать'} ${num(Math.abs(add))} очк ${add > 0 ? 'аккаунту' : 'у аккаунта'} ${a.nick}?`)) return;
+				button.disabled = true;
+				const res = await api('/v1/me/admin/points', { id, add });
+				button.disabled = false;
+				if (res.error) return show(res.error === 'not_found' ? 'Начисление ещё не включено на сервере: обнови Worker.' : err(res.error), false);
+				a.score = res.score;
+				stats();
+				card.querySelector<HTMLInputElement>('.adm-pts')!.value = '';
+				show(`Готово, теперь ${num(res.score)} очк (бонус ${num(res.bonus)}). Он сохранится, клиент считает дальше поверх.`, true);
 			};
 			card.querySelector<HTMLButtonElement>('[data-act="hours"]')!.onclick = clear('hours');
 			card.querySelector<HTMLButtonElement>('[data-act="points"]')!.onclick = clear('points');
@@ -675,12 +693,14 @@ function profile(p: Player, kind: string) {
 	const from = TITLE_SCORES[t], to = next >= 0 ? TITLE_SCORES[next] : from;
 	const progress = next >= 0 ? Math.min(1, (p.score - from) / (to - from)) : 1;
 	const fromSaves = p.saves, fromAleds = p.aleds * 3, fromRuns = Math.floor(p.runs / 5);
-	const sum = Math.max(fromSaves + fromAleds + fromRuns, 1);
+	const bonus = p.bonus || 0;
 	const parts: [string, string, number][] = [
 		['Сейвы', '#9a9aa2', fromSaves],
 		['Аледы × 3', '#d8d8dc', fromAleds],
 		['Забеги ÷ 5', '#55555c', fromRuns],
+		...(bonus ? [['Бонус', '#e9b44c', bonus] as [string, string, number]] : []),
 	];
+	const sum = Math.max(parts.reduce((n, [, , v]) => n + Math.max(v, 0), 0), 1);
 	const status = p.online ? '<span><span class="dot"></span>сейчас в игре</span>' : p.seen ? `<span><span class="dot off"></span>был в игре ${ago(p.seen)}</span>` : '<span><span class="dot off"></span>ещё не заходил с клиентом</span>';
 	return `<div class="pcard rv" data-dx="0" data-dy="30">
 			<div class="deco" aria-hidden="true"><i class="orb o1" data-p="20"></i><i class="dots d1"></i></div>
