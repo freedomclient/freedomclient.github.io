@@ -5,7 +5,7 @@ export const DOWNLOAD = 'https://github.com/snngsneg-lgtm/FreedomClient/releases
 export const DISCORD = 'https://discord.gg/hFHsTse2SC';
 export const GITHUB = 'https://github.com/snngsneg-lgtm/FreedomClient';
 export const TITLES = ['Нуб', 'Новичок', 'Игрок', 'Опытный', 'Про', 'Мастер', 'Хакер'];
-export const TITLE_SCORES = [0, 10, 50, 150, 400, 1000, 10000];
+export const TITLE_SCORES = [0, 20, 75, 200, 600, 2000, 10000];
 export const TITLE_COLORS = ['#bfbfbf', '#b3f2b3', '#66e673', '#66bfff', '#bf80ff', '#ffa633', '#ff4040'];
 export const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // phones and tablets: lighter effects (fewer motion blur samples, no SVG blur, 30 fps 3D)
