@@ -36,6 +36,8 @@ export interface AdminAccount {
 	aleds: number;
 	runs: number;
 	bonus?: number;
+	raw?: { saves?: number; aleds?: number; runs?: number; freezes?: number; none?: boolean; v?: string; t: number } | null;
+	counted?: number | null;
 	has_key: boolean;
 	hours: number;
 }

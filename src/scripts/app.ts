@@ -360,6 +360,13 @@ const pages: Record<string, Page> = {
 					<div class="muted small">${esc(a.email)}${a.verified ? '' : ' · <span style="color:#ff8a80">почта не подтверждена</span>'}${a.has_key ? ' · ключ' : ''}</div></div>
 					<div class="muted small adm-meta">с ${when(a.created)}${a.seen ? ` · был ${ago(a.seen)}` : ''}<br><span class="adm-stats">${num(a.score)} очк · ${hours(a.hours)} ч</span></div>
 				</div>
+				<div class="muted small adm-raw">${
+					a.raw
+						? a.raw.none
+							? `Клиент ${esc(a.raw.v || '')} не шлёт статистику (${ago(a.raw.t)})`
+							: `Клиент ${esc(a.raw.v || '')} шлёт: сейвы ${num(a.raw.saves!)}, аледы ${num(a.raw.aleds!)}, забеги ${num(a.raw.runs!)}, фризы ${num(a.raw.freezes!)} · ${ago(a.raw.t)}${a.counted ? ` · засчитано ${ago(a.counted)}` : ''}`
+						: 'Клиент ещё не присылал статистику после обновления сервера'
+				}</div>
 				<div class="adm-actions">
 					<input class="adm-new" value="${esc(a.nick)}" maxlength="15" aria-label="Новый ник">
 					<button class="btn" data-act="nick">Сменить ник</button>

@@ -361,3 +361,4 @@ label.check input { width: 18px; height: 18px; flex: none; margin: 2px 0 0; acce
 	line-height: 1.55;
 }
 .spam-note b { color: #ffd28a; }
+.adm-raw { margin-top: 12px; line-height: 1.5; }
