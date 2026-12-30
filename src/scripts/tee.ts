@@ -5,40 +5,48 @@ import { SKINS } from './skins';
 // (every frame is the average of many sub-frames over a short "shutter" time)
 export const TEE_NAMES = ['nameless tee', 'brainless tee', 'gores enjoyer', 'saver', 'hookmaster', 'aled', 'king страв'];
 /**
- * draws a DDNet tee from its skin sheet (256x128)
- * x: center, ground: where the feet stand, S: size, look: -1..1 eye direction, eyes: 1 = happy,
- * phase: walk cycle, k: which title (and skin), moving: animate the feet
+ * draws a DDNet tee from its skin sheet (256x128), laid out like the game does it (RenderTee):
+ * the body 64 units wide at (0, -4), the feet 64x32 at (-7, 10) and (7, 10), eyes on the body
+ * x: center, ground: where the feet stand, S: size (64 in the game), look: -1..1 eye direction,
+ * eyes: 1 = happy, phase: walk cycle, k: which title (and skin), moving: animate the feet
  */
-export function paintTee(c: CanvasRenderingContext2D, img: HTMLImageElement, x: number, ground: number, S: number, look: number, eyes: number, phase: number, k: number, moving: boolean, labels = true) {
-	if (!img.complete || !img.naturalWidth) return;
-	const bodyY = ground - S * 0.78 - 0;
-	const footY = ground - S * 0.5;
+export function paintTee(c: CanvasRenderingContext2D, img: HTMLImageElement | HTMLCanvasElement, x: number, ground: number, S: number, look: number, eyes: number, phase: number, k: number, moving: boolean, labels = true, name?: string) {
+	if (img instanceof HTMLImageElement && (!img.complete || !img.naturalWidth)) return;
+	const u = S / 64;
+	const y = ground - 26 * u; // the feet (10 below the center, 16 high around it) end on the ground
+	const bodyX = x, bodyY = y - 4 * u;
 	const run = moving ? Math.sin(phase) : 0;
-	const lift = (v: number) => (moving ? Math.max(0, v) * S * 0.1 : 0);
-	const f1 = x - S * 0.5 - S * 0.12 + run * S * 0.14, f2 = x - S * 0.5 + S * 0.12 - run * S * 0.14;
-	c.drawImage(img, 192, 64, 64, 32, f2, footY - lift(-run), S, S / 2);
-	c.drawImage(img, 96, 0, 96, 96, x - S / 2, bodyY - S / 2, S, S);
-	c.drawImage(img, 192, 64, 64, 32, f1, footY - lift(run), S, S / 2);
-	c.drawImage(img, 192, 32, 64, 32, f2, footY - lift(-run), S, S / 2);
-	c.drawImage(img, 0, 0, 96, 96, x - S / 2, bodyY - S / 2, S, S);
-	const es = S * 0.4, ex = x + look * S * 0.13, ey = bodyY - S * 0.06 - (eyes ? S * 0.03 : 0), sep = S * 0.12;
-	const eyeX = eyes ? 224 : 64;
+	const lift = (v: number) => (moving ? Math.max(0, v) * 6 * u : 0);
+	const backX = x - 7 * u - run * 7 * u, frontX = x + 7 * u + run * 7 * u;
+	const backY = y + 10 * u - lift(-run), frontY = y + 10 * u - lift(run);
+	const foot = (sx: number, cx: number, cy: number) => c.drawImage(img, 192, sx, 64, 32, cx - S / 2, cy - S / 4, S, S / 2);
+	const body = (sx: number) => c.drawImage(img, sx, 0, 96, 96, bodyX - S / 2, bodyY - S / 2, S, S);
+	// outlines first, then the fills: back foot, body (with the eyes), front foot
+	foot(64, backX, backY);
+	body(96);
+	foot(64, frontX, frontY);
+	foot(32, backX, backY);
+	body(0);
+	const es = S * 0.4, sep = (0.075 - 0.01 * Math.abs(look)) * S;
+	const ex = bodyX + look * 0.125 * S, ey = bodyY - 0.05 * S;
+	const eyeX = eyes ? 160 : 64;
 	c.drawImage(img, eyeX, 96, 32, 32, ex - sep - es / 2, ey - es / 2, es, es);
 	c.save();
 	c.translate(ex + sep, ey);
 	c.scale(-1, 1);
 	c.drawImage(img, eyeX, 96, 32, 32, -es / 2, -es / 2, es, es);
 	c.restore();
-	c.drawImage(img, 192, 32, 64, 32, f1, footY - lift(run), S, S / 2);
+	foot(32, frontX, frontY);
 	// name and title above, like in the game
 	if (!labels) return;
+	const top = bodyY - S / 2;
 	c.textAlign = 'center';
 	c.font = '600 15px Montserrat, system-ui, sans-serif';
 	c.fillStyle = TITLE_COLORS[k];
-	c.fillText(TITLES[k], x, bodyY - S * 0.5 - 28);
+	c.fillText(TITLES[k], x, top - 26);
 	c.font = '500 14px Montserrat, system-ui, sans-serif';
 	c.fillStyle = '#e8e8e6';
-	c.fillText(TEE_NAMES[k], x, bodyY - S * 0.5 - 9);
+	c.fillText(name ?? TEE_NAMES[k], x, top - 8);
 }
 
 
@@ -161,3 +169,83 @@ export function hero(canvas: HTMLCanvasElement): () => void {
 	};
 }
 
+
+// ---- skins of real players: the standard ones from this site, others through the API (with CORS) ----
+
+const skinCache = new Map<string, Promise<HTMLImageElement | null>>();
+function loadImage(src: string): Promise<HTMLImageElement | null> {
+	return new Promise((resolve) => {
+		const img = new Image();
+		img.crossOrigin = 'anonymous';
+		img.onload = () => resolve(img.naturalWidth >= 256 ? img : null);
+		img.onerror = () => resolve(null);
+		img.src = src;
+	});
+}
+function skinImage(name: string, api: string): Promise<HTMLImageElement | null> {
+	if (!skinCache.has(name))
+		skinCache.set(
+			name,
+			loadImage(`${import.meta.env.BASE_URL.replace(/\/$/, '')}/skins/${encodeURIComponent(name)}.png`).then((img) => img || loadImage(`${api}/v1/skin/${encodeURIComponent(name)}`))
+		);
+	return skinCache.get(name)!;
+}
+
+// a DDNet colour (HSL packed as 0xHHSSLL), with the lightness the game uses for tees (never darker than 0.5)
+function hslColor(packed: number): [number, number, number] {
+	const h = ((packed >> 16) & 255) / 255, s = ((packed >> 8) & 255) / 255, l = 0.5 + ((packed & 255) / 255) * 0.5;
+	const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(((h * 6) % 2) - 1)), m = l - c / 2;
+	const k = Math.floor(h * 6) % 6;
+	const [r, g, b] = [[c, x, 0], [x, c, 0], [0, c, x], [0, x, c], [x, 0, c], [c, 0, x]][k];
+	return [r + m, g + m, b + m];
+}
+
+// custom colours like the game: the skin in grey (the body's most common grey made 192), times the colour
+function recolor(img: HTMLImageElement, body: number, feet: number): HTMLCanvasElement {
+	const W = img.naturalWidth, H = img.naturalHeight, sx = W / 256, sy = H / 128;
+	const canvas = document.createElement('canvas');
+	canvas.width = W;
+	canvas.height = H;
+	const c = canvas.getContext('2d')!;
+	c.drawImage(img, 0, 0);
+	const data = c.getImageData(0, 0, W, H);
+	const d = data.data;
+	const bodyW = Math.round(96 * sx), bodyH = Math.round(96 * sy);
+	const freq = new Array(256).fill(0);
+	for (let y = 0; y < bodyH; ++y)
+		for (let x = 0; x < bodyW; ++x) {
+			const i = (y * W + x) * 4;
+			if (d[i + 3] > 128) freq[Math.floor((d[i] + d[i + 1] + d[i + 2]) / 3)]++;
+		}
+	let org = 1;
+	for (let i = 1; i < 256; ++i) if (freq[i] > freq[org]) org = i;
+	const NEW = 192;
+	const cb = hslColor(body), cf = hslColor(feet);
+	for (let y = 0; y < H; ++y)
+		for (let x = 0; x < W; ++x) {
+			const i = (y * W + x) * 4;
+			let v = (d[i] + d[i + 1] + d[i + 2]) / 3;
+			if (x < bodyW && y < bodyH) v = v <= org ? (v / org) * NEW : ((v - org) / (255 - org)) * (255 - NEW) + NEW;
+			const isFoot = x >= 192 * sx && y >= 32 * sy && y < 96 * sy;
+			const col = isFoot ? cf : cb;
+			d[i] = v * col[0];
+			d[i + 1] = v * col[1];
+			d[i + 2] = v * col[2];
+		}
+	c.putImageData(data, 0, 0);
+	return canvas;
+}
+
+/** the skin sheet of a player: its own picture, recoloured when the player uses custom colours */
+export async function playerSkin(skin: { name: string; body?: number; feet?: number } | undefined, api: string): Promise<HTMLImageElement | HTMLCanvasElement | null> {
+	const img = (skin && (await skinImage(skin.name, api))) || (await skinImage('default', api));
+	if (!img) return null;
+	if (skin && skin.body !== undefined && skin.feet !== undefined) {
+		try {
+			return recolor(img, skin.body, skin.feet);
+		} catch {
+			return img;
+		}
+	}
+	return img;
+}

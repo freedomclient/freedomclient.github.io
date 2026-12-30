@@ -3,7 +3,7 @@ import { FEATURES } from './features';
 import { SKINS } from './skins';
 import { esc, num, hours, title, nickLink, err } from './util';
 import { parallax, reveals, countUp } from './motion';
-import { paintTee, hero } from './tee';
+import { paintTee, hero, playerSkin } from './tee';
 import type { Account, AdminAccount, ApiResult, Player } from './types';
 import type { FeatureItem } from './features';
 import { CONTACT, PRIVACY, TERMS, UPDATED } from './legal';
@@ -119,6 +119,13 @@ function ladderTees() {
 		if (images[k].complete) draw();
 		else images[k].addEventListener('load', draw);
 	});
+}
+
+interface OnlineServer {
+	address: string;
+	name: string | null;
+	map: string | null;
+	players: { name: string; title: number; account: boolean; afk?: boolean; skin?: { name: string; body?: number; feet?: number } }[];
 }
 
 type Page = (params: URLSearchParams, arg?: string, extra?: string) => Promise<unknown>;
@@ -461,6 +468,54 @@ const pages: Record<string, Page> = {
 				card.innerHTML = `<p class="muted" style="margin:0">Аккаунт ${esc(a.nick)} удалён.</p>`;
 			};
 		});
+	},
+
+	async online() {
+		setNav('online');
+		clearInterval(onlineTimer);
+		app.innerHTML = `${pageHead(5, 'В сети', 'Кто сейчас<br>в игре', 'Игроки FreedomClient на серверах прямо сейчас, со своими скинами. Обновляется само.')}
+			<p class="k" id="on-total" style="margin:0 0 8px"></p>
+			<div id="on-list"></div><div style="height:96px"></div>`;
+		reveals();
+		const draw = async () => {
+			const r = await api('/v1/online');
+			const list = document.getElementById('on-list');
+			if (!list) return clearInterval(onlineTimer);
+			if (r.error) return void (list.innerHTML = `<p class="empty">${r.error === 'not_found' ? 'Список ещё не включён на сервере: обнови Worker.' : esc(err(r.error))}</p>`);
+			const servers = r.servers as OnlineServer[];
+			$('on-total').textContent = r.players ? `${num(r.players)} ${plural(r.players, 'игрок', 'игрока', 'игроков')} на ${num(servers.length)} ${plural(servers.length, 'сервере', 'серверах', 'серверах')}` : '';
+			if (!servers.length) return void (list.innerHTML = '<p class="empty">Сейчас никого. Загляни позже.</p>');
+			list.innerHTML = servers
+				.map(
+					(s) => `<section class="srv">
+					<div class="srv-head"><b>${esc(s.name || s.address)}</b><span class="muted small">${s.map ? `${esc(s.map)} · ` : ''}${s.players.length} ${plural(s.players.length, 'игрок', 'игрока', 'игроков')}</span></div>
+					<div class="on-grid">${s.players
+						.map(
+							(p, i) => `<div class="on-p${p.afk ? ' afk' : ''}">
+							<canvas class="on-tee" data-s="${servers.indexOf(s)}" data-i="${i}"></canvas>
+							<div class="on-name">${p.account ? `<a href="#/u/${encodeURIComponent(p.name)}">${esc(p.name)}</a>` : esc(p.name)}</div>
+							${p.title >= 0 ? `<div class="on-title t${p.title}">${TITLES[Math.min(p.title, TITLES.length - 1)]}</div>` : '<div class="on-title muted">без титула</div>'}
+						</div>`
+						)
+						.join('')}</div>
+				</section>`
+				)
+				.join('');
+			list.querySelectorAll<HTMLCanvasElement>('canvas.on-tee').forEach(async (canvas) => {
+				const p = servers[Number(canvas.dataset.s)].players[Number(canvas.dataset.i)];
+				const img = await playerSkin(p.skin, API);
+				if (!img || !canvas.isConnected) return;
+				const dpr = Math.min(window.devicePixelRatio || 1, 2);
+				const w = canvas.clientWidth, h = canvas.clientHeight;
+				canvas.width = w * dpr;
+				canvas.height = h * dpr;
+				const c = canvas.getContext('2d')!;
+				c.setTransform(dpr, 0, 0, dpr, 0, 0);
+				paintTee(c, img, w / 2, h - 4, Math.min(w, h) * 0.78, 0.5, 0, 0, Math.max(0, p.title), false, false);
+			});
+		};
+		await draw();
+		onlineTimer = window.setInterval(draw, 30000);
 	},
 
 	async privacy() {
@@ -813,6 +868,8 @@ function go(hash: string, extra?: string) {
 }
 
 let first = true;
+let routeToken = 0;
+let onlineTimer = 0;
 function route() {
 	const hash = location.hash.replace(/^#\/?/, '');
 	const [pathPart, query] = hash.split('?');
@@ -820,15 +877,18 @@ function route() {
 	const parts = pathPart.split('/');
 	const extra = pendingExtra;
 	pendingExtra = undefined;
-	const show = () => {
+	const token = ++routeToken;
+	clearInterval(onlineTimer);
+	const show = async () => {
 		if (heroStop) heroStop(), (heroStop = null);
 		if (eagleStop) eagleStop(), (eagleStop = null);
 		eagleToken++;
 		window.scrollTo(0, 0);
-		app.classList.remove('out');
-		if (parts[0] === 'u' && parts[1]) return pages.user(params, decodeURIComponent(parts.slice(1).join('/')));
 		const page = pages[parts[0] || 'home'] || pages.home;
-		page(params, undefined, extra);
+		const done = parts[0] === 'u' && parts[1] ? pages.user(params, decodeURIComponent(parts.slice(1).join('/'))) : page(params, undefined, extra);
+		// stay faded out until the page has its data (one fade in, not the old page and then the new one)
+		await Promise.race([Promise.resolve(done).catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
+		if (token === routeToken) app.classList.remove('out');
 	};
 	// a short fade between pages
 	if (first || REDUCED) {

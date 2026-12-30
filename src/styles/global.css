@@ -362,3 +362,16 @@ label.check input { width: 18px; height: 18px; flex: none; margin: 2px 0 0; acce
 }
 .spam-note b { color: #ffd28a; }
 .adm-raw { margin-top: 12px; line-height: 1.5; }
+
+/* who is online */
+.srv { margin-top: 40px; padding: 0; }
+.srv-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.srv-head b { font-size: 18px; font-weight: 600; }
+.on-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-top: 16px; }
+.on-p { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 16px 12px 14px; text-align: center; }
+.on-p.afk { opacity: .55; }
+.on-tee { display: block; width: 96px; height: 96px; margin: 0 auto 8px; }
+.on-name { font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.on-name a { border-bottom: 1px solid var(--line2); }
+.on-title { font-size: 13px; margin-top: 4px; }
+@media (max-width: 520px) { .on-grid { grid-template-columns: repeat(2, 1fr); } }
