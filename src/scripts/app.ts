@@ -1,5 +1,5 @@
 import { API, DOWNLOAD, DISCORD, GITHUB, TITLES, TITLE_SCORES, TITLE_COLORS, REDUCED } from './config';
-import { FEATURES } from './features';
+import { FEATURES, SHOTS } from './features';
 import { SKINS } from './skins';
 import { esc, num, hours, title, nickLink, err } from './util';
 import { parallax, reveals, countUp } from './motion';
@@ -92,14 +92,17 @@ function pageHead(n: number, k: string, h: string, lead: string) {
 }
 
 function featureCells(list: FeatureItem[], big = false) {
-	return `<div class="cells${big ? ' big' : ''}">${list
-		.map(
-			(f, i) => `<div class="cell rv" data-cat="${f[0]}" data-d="${(i % 3) * 80}" data-dx="${60 + (i % 3) * 20}">
-				<span class="k"><span>${pad2(f.n)}</span><span>${f[0]}</span></span>
-				<img class="shot" src="/features/${pad2(f.n)}.jpg" alt="${f[1]} в FreedomClient" loading="lazy" decoding="async" width="720" height="405">
-				<b>${f[1]}</b><p>${f[2]}</p></div>`
-		)
-		.join('')}</div>`;
+	// cards with an in-game screenshot first, then the ones without a picture in their own grid
+	// (so no card stretches next to a taller one); numbers follow the shown order
+	const withShot = list.filter((f) => SHOTS.has(f.n));
+	const noShot = list.filter((f) => !SHOTS.has(f.n));
+	const cell = (f: FeatureItem, i: number, at: number) => `<div class="cell rv${SHOTS.has(f.n) ? '' : ' noshot'}" data-cat="${f[0]}" data-d="${(i % 3) * 80}" data-dx="${60 + (i % 3) * 20}">
+				<span class="k"><span>${pad2(at + i + 1)}</span><span>${f[0]}</span></span>
+				${SHOTS.has(f.n) ? `<img class="shot" src="/features/${pad2(f.n)}.jpg" alt="${f[1]} в FreedomClient" loading="lazy" decoding="async" width="1280" height="720">` : ''}
+				<b>${f[1]}</b><p>${f[2]}</p></div>`;
+	const grid = (items: FeatureItem[], at: number, extra: string) =>
+		items.length ? `<div class="cells${extra}">${items.map((f, i) => cell(f, i, at)).join('')}</div>` : '';
+	return grid(withShot, 0, big ? ' big' : '') + grid(noShot, withShot.length, ' plain');
 }
 
 // little tees for the titles page: one per title, drawn once
