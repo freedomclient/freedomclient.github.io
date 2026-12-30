@@ -375,3 +375,7 @@ label.check input { width: 18px; height: 18px; flex: none; margin: 2px 0 0; acce
 .on-name a { border-bottom: 1px solid var(--line2); }
 .on-title { font-size: 13px; margin-top: 4px; }
 @media (max-width: 520px) { .on-grid { grid-template-columns: repeat(2, 1fr); } }
+
+/* in-game screenshot above each feature title */
+.cell .shot { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; margin: 18px 0 0; border-radius: 12px; background: #141416; border: 1px solid rgba(255,255,255,.06); }
+.cell .shot + b { padding-top: 20px; margin-top: 0; }

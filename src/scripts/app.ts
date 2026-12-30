@@ -96,6 +96,7 @@ function featureCells(list: FeatureItem[], big = false) {
 		.map(
 			(f, i) => `<div class="cell rv" data-cat="${f[0]}" data-d="${(i % 3) * 80}" data-dx="${60 + (i % 3) * 20}">
 				<span class="k"><span>${pad2(f.n)}</span><span>${f[0]}</span></span>
+				<img class="shot" src="/features/${pad2(f.n)}.jpg" alt="${f[1]} в FreedomClient" loading="lazy" decoding="async" width="720" height="405">
 				<b>${f[1]}</b><p>${f[2]}</p></div>`
 		)
 		.join('')}</div>`;
