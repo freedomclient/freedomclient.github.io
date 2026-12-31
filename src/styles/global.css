@@ -382,3 +382,8 @@ label.check input { width: 18px; height: 18px; flex: none; margin: 2px 0 0; acce
 .cell.noshot { min-height: 0; }
 .cells.plain { margin-top: 14px; }
 .cell.noshot b { margin: 0 0 10px; padding-top: 22px; }
+
+/* admin: online now / peak / average */
+.stats.adm-online { grid-template-columns: repeat(3, 1fr); margin: 8px 0 0; }
+.adm-online-note { margin: 14px 0 26px; }
+@media (max-width: 520px) { .stats.adm-online { grid-template-columns: repeat(3, 1fr); gap: 8px; } .stats.adm-online div { padding: 16px 14px; } .stats.adm-online span { font-size: 12px; line-height: 1.3; display: block; } }

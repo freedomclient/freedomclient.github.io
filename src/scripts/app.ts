@@ -91,6 +91,34 @@ function pageHead(n: number, k: string, h: string, lead: string) {
 	</div>`;
 }
 
+// admin: players online now, peak and average (from the samples the Worker takes every 5 minutes)
+async function adminOnline() {
+	const r = await api('/v1/me/admin/online', {});
+	const set = (id: string, v: string) => {
+		const el = document.getElementById(id);
+		if (el) el.textContent = v;
+	};
+	const note = document.getElementById('ao-note');
+	if (r.error || typeof r.now !== 'number') {
+		['ao-now', 'ao-peak', 'ao-avg'].forEach((id) => set(id, '—'));
+		if (note) note.textContent = 'Онлайн появится после обновления Worker в Cloudflare.';
+		return;
+	}
+	set('ao-now', num(r.now));
+	const day = r.day as { peak: number | null; avg: number | null; since: number | null };
+	const week = r.week as { peak: number | null; avg: number | null };
+	if (day.peak === null) {
+		set('ao-peak', '—');
+		set('ao-avg', '—');
+		if (note) note.textContent = 'Пик и среднее начнут считаться с первого игрока в клиенте после обновления Worker.';
+		return;
+	}
+	set('ao-peak', num(day.peak));
+	set('ao-avg', String(day.avg).replace('.', ','));
+	const since = day.since && Date.now() / 1000 - day.since < 86400 - 600 ? ` Данные собираются с ${new Date(day.since * 1000).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}, поэтому сутки ещё неполные.` : '';
+	if (note) note.textContent = `За 7 дней: пик ${num(week.peak ?? 0)}, в среднем ${String(week.avg ?? 0).replace('.', ',')}. Замер раз в 5 минут.${since}`;
+}
+
 function featureCells(list: FeatureItem[], big = false) {
 	// cards with an in-game screenshot first, then the ones without a picture in their own grid
 	// (so no card stretches next to a taller one); numbers follow the shown order
@@ -348,6 +376,12 @@ const pages: Record<string, Page> = {
 		}
 		const q = params.get('q') || '';
 		app.innerHTML = `${pageHead(0, 'Админ', 'Аккаунты', 'Поиск по нику, почте или номеру. Здесь можно сменить ник игроку или удалить фейковый аккаунт.').replace('<i>00</i>', '')}
+			<div class="stats adm-online rv" data-dx="0" data-dy="20">
+				<div><b id="ao-now">…</b><span>Онлайн сейчас</span></div>
+				<div><b id="ao-peak">…</b><span>Пик за 24 часа</span></div>
+				<div><b id="ao-avg">…</b><span>Средний за 24 часа</span></div>
+			</div>
+			<p class="k adm-online-note" id="ao-note"></p>
 			<form class="adm-search rv" id="as" data-dx="0" data-dy="20"><input name="q" placeholder="Ник, почта или номер" value="${esc(q)}" autocomplete="off"><button class="btn main">Найти</button></form>
 			<p class="k" id="adm-total" style="margin:22px 0 0"></p>
 			<div id="adm-list" class="adm-list"></div><div style="height:96px"></div>`;
@@ -357,6 +391,7 @@ const pages: Record<string, Page> = {
 			const value = String(new FormData(e.target as HTMLFormElement).get('q') || '').trim();
 			go(value ? `#/admin?q=${encodeURIComponent(value)}` : '#/admin');
 		};
+		void adminOnline();
 		const r = await api('/v1/me/admin/search', { q });
 		const list = $('adm-list');
 		if (r.error) return void (list.innerHTML = `<p class="empty">${r.error === 'not_found' ? 'Админка ещё не включена на сервере: обнови Worker в Cloudflare.' : esc(err(r.error))}</p>`);
