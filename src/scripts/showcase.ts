@@ -2,7 +2,7 @@
 // On a change the tee flies up and away, the next one rises from the corner to the middle,
 // and the whole site takes the colour of the new skin
 import { paintTee } from './tee';
-import { LIGHT, REDUCED } from './config';
+import { LIGHT, REDUCED, TITLES, TITLE_COLORS } from './config';
 
 export interface Look {
 	skin: string; // file in /skins
@@ -44,6 +44,19 @@ interface Options {
 	onChange: (i: number) => void;
 }
 
+// made-up nicknames (not real players, so nobody gets a title that is not theirs)
+const NICKS = ['moonhook', 'frostbyte', 'tiny tee', 'hookless', 'sleepy aled', 'kaktus', 'nyan tee', 'velvet', 'pixelfox', 'zvezda', 'bublik', 'kotlet', 'lamplight', 'seven seas', 'pelmeshka', 'nocturne', 'gummy', 'orbita', 'shy ninja', 'tumbleweed', 'marmelad', 'quiet storm'];
+// higher titles are rarer, like on the leaderboard
+const TITLE_WEIGHTS = [5, 6, 6, 5, 4, 3, 2];
+function randomLabel(avoid?: string) {
+	let nick = NICKS[Math.floor(Math.random() * NICKS.length)];
+	while (nick === avoid) nick = NICKS[Math.floor(Math.random() * NICKS.length)];
+	let r = Math.random() * TITLE_WEIGHTS.reduce((a, b) => a + b, 0);
+	let title = 0;
+	while (r >= TITLE_WEIGHTS[title]) r -= TITLE_WEIGHTS[title++];
+	return { nick, title };
+}
+
 const DURATION = 900;
 const AUTO = 4200;
 
@@ -57,6 +70,8 @@ export function showcase({ canvas, onChange }: Options) {
 	let dir = 1;
 	let timer = 0;
 	let look = 0, lookTo = 0; // eyes follow the mouse
+	// the nickname and title over each tee, new each time it comes to the middle
+	const labels = LOOKS.map(() => randomLabel());
 
 	function resize() {
 		dpr = Math.min(window.devicePixelRatio || 1, LIGHT ? 1.5 : 2);
@@ -93,13 +108,34 @@ export function showcase({ canvas, onChange }: Options) {
 		ctx.restore();
 	}
 
-	function tee(i: number, p: { x: number; y: number; s: number }, alpha: number, bob: number, eyes = look) {
+	// title and nickname over the tee, like in the game (sized with the tee)
+	function label(i: number, x: number, ground: number, s: number, alpha: number) {
+		if (alpha <= 0.01) return;
+		const top = ground - (30 / 64) * s - s * 0.36; // the visible top of the body (the sprite has a margin)
+		const { nick, title } = labels[i];
+		const fs = Math.max(12, s * 0.085);
+		ctx.save();
+		ctx.globalAlpha = alpha;
+		ctx.textAlign = 'center';
+		ctx.shadowColor = 'rgba(0,0,0,.35)';
+		ctx.shadowBlur = fs * 0.4;
+		ctx.font = `600 ${fs * 1.02}px Montserrat, system-ui, sans-serif`;
+		ctx.fillStyle = TITLE_COLORS[title];
+		ctx.fillText(TITLES[title], x, top - fs * 1.45);
+		ctx.font = `500 ${fs}px Montserrat, system-ui, sans-serif`;
+		ctx.fillStyle = '#fff';
+		ctx.fillText(nick, x, top - fs * 0.3);
+		ctx.restore();
+	}
+
+	function tee(i: number, p: { x: number; y: number; s: number }, alpha: number, bob: number, eyes = look, named = 0) {
 		if (alpha <= 0) return;
 		ctx.save();
 		ctx.globalAlpha = alpha;
 		shadow(p.x, p.y + p.s * 0.03, p.s, 1);
 		paintTee(ctx, images[i], p.x, p.y - bob, p.s, eyes, 0, 0, 0, false, false);
 		ctx.restore();
+		label(i, p.x, p.y - bob, p.s, alpha * named);
 	}
 
 	function frame(now: number) {
@@ -118,18 +154,18 @@ export function showcase({ canvas, onChange }: Options) {
 		const m = middle(), c = corner(), a = away();
 		if (from < 0) {
 			tee(next, c, 1, 0, -0.6);
-			tee(index, m, 1, bob);
+			tee(index, m, 1, bob, look, 1);
 			return;
 		}
 		if (dir > 0) {
 			// the old one flies up-left and fades, the corner one grows into the middle, a new one appears in the corner
-			tee(from, { x: mix(m.x, a.x, e), y: mix(m.y, a.y, e), s: mix(m.s, a.s, e) }, 1 - e, 0);
+			tee(from, { x: mix(m.x, a.x, e), y: mix(m.y, a.y, e), s: mix(m.s, a.s, e) }, 1 - e, 0, look, Math.max(0, 1 - e * 3));
 			tee(next, { x: c.x + (1 - e) * 30, y: c.y, s: c.s }, e, 0, -0.6);
-			tee(index, { x: mix(c.x, m.x, e), y: mix(c.y, m.y, e), s: mix(c.s, m.s, e) }, 1, bob * e);
+			tee(index, { x: mix(c.x, m.x, e), y: mix(c.y, m.y, e), s: mix(c.s, m.s, e) }, 1, bob * e, look, Math.max(0, e * 3 - 2));
 		} else {
 			// back: the middle one returns to the corner, the gone one comes back down
-			tee(from, { x: mix(m.x, c.x, e), y: mix(m.y, c.y, e), s: mix(m.s, c.s, e) }, 1, 0, -0.6);
-			tee(index, { x: mix(a.x, m.x, e), y: mix(a.y, m.y, e), s: mix(a.s, m.s, e) }, e, bob * e);
+			tee(from, { x: mix(m.x, c.x, e), y: mix(m.y, c.y, e), s: mix(m.s, c.s, e) }, 1, 0, -0.6, Math.max(0, 1 - e * 3));
+			tee(index, { x: mix(a.x, m.x, e), y: mix(a.y, m.y, e), s: mix(a.s, m.s, e) }, e, bob * e, look, Math.max(0, e * 3 - 2));
 		}
 	}
 
@@ -137,6 +173,7 @@ export function showcase({ canvas, onChange }: Options) {
 		if (from >= 0) return; // one change at a time
 		from = index;
 		index = (to + LOOKS.length) % LOOKS.length;
+		labels[index] = randomLabel(labels[from].nick);
 		dir = d;
 		started = performance.now();
 		localStorage.setItem(KEY, String(index));

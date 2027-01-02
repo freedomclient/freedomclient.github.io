@@ -535,3 +535,5 @@ label, th, td.n, th.n, td.rank, .lad .num, .lad .pts, .formula .eq, .facts b, .s
 label { font-weight: 600; font-size: 11px; letter-spacing: .12em; }
 @media (max-width: 640px) { nav a[data-nav=""] { display: none; } nav { justify-self: stretch; justify-content: space-between; } }
 .orb, .dots, .planes { display: none !important; }
+.show-right .dl { margin-top: 16px; }
+@media (max-width: 1000px) { .show-right .dl { grid-column: 1 / -1; justify-self: start; } }

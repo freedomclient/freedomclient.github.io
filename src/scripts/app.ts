@@ -149,7 +149,6 @@ interface OnlineServer {
 }
 
 const CHEV_R = '<svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const CHEV_L = '<svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8 10 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 // the download button follows the chosen system; files come from the latest GitHub release
 const OSES = [
@@ -201,16 +200,15 @@ const pages: Record<string, Page> = {
 			<div class="show">
 				<canvas id="show" class="show-tees" aria-label="Скины DDNet"></canvas>
 				<div class="show-left">
-					<div class="arrows rv" data-dx="-40"><button class="circ" id="sh-prev" aria-label="Предыдущий скин">${CHEV_L}</button><button class="circ" id="sh-next" aria-label="Следующий скин">${CHEV_R}</button></div>
 					<h1 class="rv" data-d="60" data-dx="-120">Быстрый. Честный.<br>Свободный.</h1>
 					<p class="lead rv" data-d="140" data-dx="-90">Бесплатный DDNet-клиент с открытым кодом. Статистика забегов, титулы над игроками, редактор глаз и ещё три десятка вещей, которых нет в обычном DDNet.</p>
-					<div class="row rv" data-d="200" data-dx="-70"><a class="btn main" id="dl" href="${DOWNLOAD}">Скачать ${CHEV_R}</a></div>
 				</div>
 				<div class="show-right rv" data-d="160" data-dx="60">
 					<div class="price"><b id="f-online">0</b><span>сейчас в игре</span></div>
 					<div class="price small-p"><b id="f-accounts">0</b><span>аккаунтов</span></div>
 					<p class="pick-k">Выбери систему:</p>
 					<div class="sizes" id="os">${OSES.map((o) => `<button data-os="${o.id}" aria-label="${o.name}">${o.short}</button>`).join('')}</div>
+					<a class="btn main dl" id="dl" href="${DOWNLOAD}">Скачать ${CHEV_R}</a>
 				</div>
 				<div class="show-foot">
 					<div class="socials"><a href="${DISCORD}">Discord</a><a href="${GITHUB}">GitHub</a></div>
@@ -250,8 +248,6 @@ const pages: Record<string, Page> = {
 			},
 		});
 		heroStop = sc.stop;
-		$('sh-next').onclick = sc.next;
-		$('sh-prev').onclick = sc.prev;
 		void downloads();
 		reveals();
 		const [summary, top] = await Promise.all([api('/v1/summary'), api('/v1/top?by=score'), loadMe()]);
