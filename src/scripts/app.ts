@@ -450,7 +450,7 @@ const pages: Record<string, Page> = {
 		const r = await api('/v1/me/admin/search', { q });
 		const list = $('adm-list');
 		if (r.error) return void (list.innerHTML = `<p class="empty">${r.error === 'not_found' ? 'Админка ещё не включена на сервере: обнови Worker в Cloudflare.' : esc(err(r.error))}</p>`);
-		$('adm-total').textContent = `${q ? `Найдено: ${r.accounts.length}` : 'Последние 50'} · всего аккаунтов ${num(r.total)}`;
+		$('adm-total').textContent = `${q ? `Найдено: ${r.accounts.length}` : 'Последние 50'} · всего аккаунтов ${num(r.total)}${r.flagged ? ` · с пометкой о накрутке ${num(r.flagged)} (они сверху)` : ''}`;
 		const accounts = r.accounts as AdminAccount[];
 		if (!accounts.length) return void (list.innerHTML = '<p class="empty">Никого не нашли.</p>');
 		list.innerHTML = accounts
@@ -461,6 +461,7 @@ const pages: Record<string, Page> = {
 					<div class="muted small">${esc(a.email)}${a.verified ? '' : ' · <span style="color:#ff8a80">почта не подтверждена</span>'}${a.has_key ? ' · ключ' : ''}</div></div>
 					<div class="muted small adm-meta">с ${when(a.created)}${a.seen ? ` · был ${ago(a.seen)}` : ''}<br><span class="adm-stats">${num(a.score)} очк · ${hours(a.hours)} ч</span></div>
 				</div>
+				${a.flag ? `<div class="adm-flag"><b>Накрутка:</b> ${esc(a.flag)}${a.flagged ? `, ${ago(a.flagged)}` : ''}. Очки не засчитываются, в топе не показан. <button class="btn" data-act="unflag">Снять пометку</button></div>` : ''}
 				<div class="muted small adm-raw">${
 					a.raw
 						? a.raw.none
@@ -550,6 +551,16 @@ const pages: Record<string, Page> = {
 				card.querySelector<HTMLInputElement>('.adm-pts')!.value = '';
 				show(`Готово, теперь ${num(res.score)} очк (бонус ${num(res.bonus)}). Он сохранится, клиент считает дальше поверх.`, true);
 			};
+			const unflag = card.querySelector<HTMLButtonElement>('[data-act="unflag"]');
+			if (unflag)
+				unflag.onclick = async () => {
+					if (!confirm(`Снять пометку о накрутке с ${a.nick}? Очки снова начнут считаться со следующего отчёта клиента (накрученное не засчитается). Если накрутка продолжится, пометка вернётся сама.`)) return;
+					unflag.disabled = true;
+					const res = await api('/v1/me/admin/unflag', { id });
+					if (res.error) return (unflag.disabled = false), show(res.error === 'not_found' ? 'Обнови Worker в Cloudflare.' : err(res.error), false);
+					card.querySelector('.adm-flag')?.remove();
+					show('Пометка снята.', true);
+				};
 			card.querySelector<HTMLButtonElement>('[data-act="hours"]')!.onclick = clear('hours');
 			card.querySelector<HTMLButtonElement>('[data-act="points"]')!.onclick = clear('points');
 			card.querySelector<HTMLButtonElement>('[data-act="delete"]')!.onclick = async (e) => {
