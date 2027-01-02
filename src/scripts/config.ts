@@ -23,5 +23,6 @@ export const ERRORS: Record<string, string> = {
 	not_verified: 'Почта не подтверждена.',
 	bad_token: 'Ссылка устарела или уже использована.',
 	signed_out: 'Нужно войти.',
+	email_banned: 'На эту почту регистрироваться нельзя.',
 };
 

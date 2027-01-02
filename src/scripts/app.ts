@@ -384,12 +384,29 @@ const pages: Record<string, Page> = {
 			<p class="k adm-online-note" id="ao-note"></p>
 			<form class="adm-search rv" id="as" data-dx="0" data-dy="20"><input name="q" placeholder="Ник, почта или номер" value="${esc(q)}" autocomplete="off"><button class="btn main">Найти</button></form>
 			<p class="k" id="adm-total" style="margin:22px 0 0"></p>
-			<div id="adm-list" class="adm-list"></div><div style="height:96px"></div>`;
+			<div id="adm-list" class="adm-list"></div>
+			<div class="adm-ban-box">
+				<p class="k" style="margin:0 0 12px">Запрет почты</p>
+				<form class="adm-search" id="ab"><input name="email" type="email" placeholder="Почта" autocomplete="off"><button class="btn" data-ban="1">Запретить</button><button class="btn" data-ban="0">Разрешить</button></form>
+				<p class="small muted" style="margin:10px 0 0">На запрещённую почту нельзя зарегистрироваться. Варианты того же Gmail (с точками или с +меткой) считаются той же почтой.</p>
+				<div class="msg" id="abm"></div>
+			</div><div style="height:96px"></div>`;
 		reveals();
 		$<HTMLFormElement>('as').onsubmit = (e) => {
 			e.preventDefault();
 			const value = String(new FormData(e.target as HTMLFormElement).get('q') || '').trim();
 			go(value ? `#/admin?q=${encodeURIComponent(value)}` : '#/admin');
+		};
+		$<HTMLFormElement>('ab').onsubmit = async (e) => {
+			e.preventDefault();
+			const f = e.target as HTMLFormElement;
+			const ban = ((e as SubmitEvent).submitter as HTMLButtonElement | null)?.dataset.ban !== '0';
+			const email = String(new FormData(f).get('email') || '').trim();
+			const m = $('abm');
+			if (!email) return;
+			const res = await api('/v1/me/admin/ban', { email, ban });
+			m.className = `msg ${res.error ? 'err' : 'ok'}`;
+			m.textContent = res.error ? (res.error === 'not_found' ? 'Обнови Worker в Cloudflare.' : err(res.error)) : ban ? 'Почта в запрете.' : 'Запрет снят.';
 		};
 		void adminOnline();
 		const r = await api('/v1/me/admin/search', { q });
@@ -431,6 +448,7 @@ const pages: Record<string, Page> = {
 					<button class="btn" data-act="points">Очистить поинты</button>
 				</div>
 				<label class="check adm-time"><input type="checkbox" class="adm-wipe"><span>При удалении стереть и часы этого ника (если ник фейковый, часы обычно принадлежат настоящему игроку: не стирай)</span></label>
+				<label class="check adm-time"><input type="checkbox" class="adm-ban" checked><span>При удалении запретить регистрацию на эту почту</span></label>
 				<div class="msg"></div>
 			</div>`
 			)
@@ -499,12 +517,13 @@ const pages: Record<string, Page> = {
 			card.querySelector<HTMLButtonElement>('[data-act="delete"]')!.onclick = async (e) => {
 				const button = e.currentTarget as HTMLButtonElement;
 				const wipe = card.querySelector<HTMLInputElement>('.adm-wipe')!.checked;
-				if (!confirm(`Удалить аккаунт ${a.nick} (${a.email}) навсегда?${wipe ? ' Часы ника тоже сотрутся.' : ''}`)) return;
+				const ban = card.querySelector<HTMLInputElement>('.adm-ban')!.checked;
+				if (!confirm(`Удалить аккаунт ${a.nick} (${a.email}) навсегда?${wipe ? ' Часы ника тоже сотрутся.' : ''}${ban ? ' На эту почту больше нельзя будет зарегистрироваться.' : ''}`)) return;
 				button.disabled = true;
-				const res = await api('/v1/me/admin/delete', { id, with_time: wipe });
+				const res = await api('/v1/me/admin/delete', { id, with_time: wipe, ban });
 				if (res.error) return (button.disabled = false), show(err(res.error), false);
 				card.classList.add('gone');
-				card.innerHTML = `<p class="muted" style="margin:0">Аккаунт ${esc(a.nick)} удалён.</p>`;
+				card.innerHTML = `<p class="muted" style="margin:0">Аккаунт ${esc(a.nick)} удалён.${res.banned ? ' Почта в запрете.' : ''}</p>`;
 			};
 		});
 	},
