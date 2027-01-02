@@ -1,6 +1,8 @@
 // what the API (the Cloudflare Worker) sends back
 
 export interface Player {
+	id?: number;
+	masked?: boolean;
 	nick: string;
 	rank: number;
 	title: number;

@@ -542,3 +542,4 @@ label { font-weight: 600; font-size: 11px; letter-spacing: .12em; }
 .adm-flag { margin-top: 14px; padding: 12px 14px; border-radius: 16px; background: rgba(255, 90, 80, .14); color: #ffd1cc; font-size: 14px; line-height: 1.5; }
 .adm-flag b { color: #ff9b91; }
 .adm-flag .btn { height: 36px; margin-left: 6px; font-size: 13px; vertical-align: middle; }
+.on-p.dummy { opacity: .7; }

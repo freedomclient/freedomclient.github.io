@@ -61,7 +61,7 @@ function leaderTable(players: Player[], highlight?: string | null, animate = fal
 		<tbody>${players
 			.map(
 				(p, i) => `<tr class="${p.rank <= 3 ? 'top' : ''}${highlight && p.nick === highlight ? ' me' : ''}${animate ? ' rv' : ''}" data-d="${Math.min(i, 12) * 40}" data-dx="70">
-			<td class="rank">${String(p.rank).padStart(2, '0')}</td><td class="nick">${nickLink(p.nick)}</td><td>${title(p.title)}</td>
+			<td class="rank">${String(p.rank).padStart(2, '0')}</td><td class="nick">${nickLink(p.nick, p)}</td><td>${title(p.title)}</td>
 			<td class="n">${num(p.score)}</td><td class="n hide-s">${num(p.saves)}</td><td class="n hide-s">${num(p.aleds)}</td><td class="n hide-s">${num(p.runs)}</td><td class="n">${hours(p.hours)}</td></tr>`
 			)
 			.join('')}</tbody>
@@ -151,7 +151,8 @@ interface OnlineServer {
 	address: string;
 	name: string | null;
 	map: string | null;
-	players: { name: string; title: number; account: boolean; afk?: boolean; skin?: { name: string; body?: number; feet?: number } }[];
+	players: { name: string; title: number; account: boolean; afk?: boolean; dummy?: boolean; masked?: boolean; id?: number; skin?: { name: string; body?: number; feet?: number } }[];
+	people?: number;
 }
 
 const CHEV_R = '<svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -595,13 +596,13 @@ const pages: Record<string, Page> = {
 			list.innerHTML = servers
 				.map(
 					(s) => `<section class="srv">
-					<div class="srv-head"><b>${esc(s.name || s.address)}</b><span class="muted small">${s.map ? `${esc(s.map)} · ` : ''}${s.players.length} ${plural(s.players.length, 'игрок', 'игрока', 'игроков')}</span></div>
+					<div class="srv-head"><b>${esc(s.name || s.address)}</b><span class="muted small">${s.map ? `${esc(s.map)} · ` : ''}${s.people ?? s.players.length} ${plural(s.people ?? s.players.length, 'игрок', 'игрока', 'игроков')}${s.players.some((p) => p.dummy) ? ' и дамик' : ''}</span></div>
 					<div class="on-grid">${s.players
 						.map(
-							(p, i) => `<div class="on-p${p.afk ? ' afk' : ''}">
+							(p, i) => `<div class="on-p${p.afk ? ' afk' : ''}${p.dummy ? ' dummy' : ''}">
 							<canvas class="on-tee" data-s="${servers.indexOf(s)}" data-i="${i}"></canvas>
-							<div class="on-name">${p.account ? `<a href="#/u/${encodeURIComponent(p.name)}">${esc(p.name)}</a>` : esc(p.name)}</div>
-							${p.title >= 0 ? `<div class="on-title t${p.title}">${TITLES[Math.min(p.title, TITLES.length - 1)]}</div>` : '<div class="on-title muted">без титула</div>'}
+							<div class="on-name">${p.account ? `<a href="#/u/${encodeURIComponent(p.masked && p.id ? `#${p.id}` : p.name)}">${esc(p.name)}</a>` : esc(p.name)}</div>
+							${p.dummy ? '<div class="on-title muted">дамик</div>' : p.title >= 0 ? `<div class="on-title t${p.title}">${TITLES[Math.min(p.title, TITLES.length - 1)]}</div>` : '<div class="on-title muted">без титула</div>'}
 						</div>`
 						)
 						.join('')}</div>
