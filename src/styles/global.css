@@ -537,3 +537,5 @@ label { font-weight: 600; font-size: 11px; letter-spacing: .12em; }
 .orb, .dots, .planes { display: none !important; }
 .show-right .dl { margin-top: 16px; }
 @media (max-width: 1000px) { .show-right .dl { grid-column: 1 / -1; justify-self: start; } }
+.stats.adm-online { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 700px) { .stats.adm-online { grid-template-columns: repeat(2, 1fr) !important; } }

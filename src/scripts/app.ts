@@ -88,11 +88,17 @@ async function adminOnline() {
 	};
 	const note = document.getElementById('ao-note');
 	if (r.error || typeof r.now !== 'number') {
-		['ao-now', 'ao-peak', 'ao-avg'].forEach((id) => set(id, '—'));
+		['ao-now', 'ao-peak', 'ao-avg', 'ao-rec'].forEach((id) => set(id, '—'));
 		if (note) note.textContent = 'Онлайн появится после обновления Worker в Cloudflare.';
 		return;
 	}
 	set('ao-now', num(r.now));
+	// the all-time record (older Worker: none)
+	const rec = r.record as { peak: number | null; at: number | null; since: number | null } | undefined;
+	const date = (t: number, time = false) => new Date(t * 1000).toLocaleString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', ...(time ? { hour: '2-digit', minute: '2-digit' } : {}) });
+	set('ao-rec', rec && rec.peak !== null ? num(rec.peak) : '—');
+	set('ao-rec-k', rec && rec.at ? `Рекорд, ${date(rec.at, true)}` : 'Рекорд за всё время');
+	const recNote = rec && rec.since ? ` Рекорд считается с ${date(rec.since)}.` : '';
 	const day = r.day as { peak: number | null; avg: number | null; since: number | null };
 	const week = r.week as { peak: number | null; avg: number | null };
 	if (day.peak === null) {
@@ -104,7 +110,7 @@ async function adminOnline() {
 	set('ao-peak', num(day.peak));
 	set('ao-avg', String(day.avg).replace('.', ','));
 	const since = day.since && Date.now() / 1000 - day.since < 86400 - 600 ? ` Данные собираются с ${new Date(day.since * 1000).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}, поэтому сутки ещё неполные.` : '';
-	if (note) note.textContent = `За 7 дней: пик ${num(week.peak ?? 0)}, в среднем ${String(week.avg ?? 0).replace('.', ',')}. Замер раз в 5 минут.${since}`;
+	if (note) note.textContent = `За 7 дней: пик ${num(week.peak ?? 0)}, в среднем ${String(week.avg ?? 0).replace('.', ',')}. Замер раз в 5 минут.${since}${recNote}`;
 }
 
 function featureCells(list: FeatureItem[], big = false) {
@@ -411,6 +417,7 @@ const pages: Record<string, Page> = {
 				<div><b id="ao-now">…</b><span>Онлайн сейчас</span></div>
 				<div><b id="ao-peak">…</b><span>Пик за 24 часа</span></div>
 				<div><b id="ao-avg">…</b><span>Средний за 24 часа</span></div>
+				<div><b id="ao-rec">…</b><span id="ao-rec-k">Рекорд за всё время</span></div>
 			</div>
 			<p class="k adm-online-note" id="ao-note"></p>
 			<form class="adm-search rv" id="as" data-dx="0" data-dy="20"><input name="q" placeholder="Ник, почта или номер" value="${esc(q)}" autocomplete="off"><button class="btn main">Найти</button></form>
