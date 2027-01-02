@@ -398,14 +398,15 @@ label.check input { width: 18px; height: 18px; flex: none; margin: 2px 0 0; acce
 	--muted: rgba(255, 255, 255, .72); --dim: rgba(255, 255, 255, .5);
 	--line: rgba(255, 255, 255, .1); --line2: rgba(255, 255, 255, .2);
 	--surface: rgba(0, 0, 0, .16); --surface2: rgba(0, 0, 0, .26);
-	transition: --tint .9s cubic-bezier(.65, 0, .35, 1);
 }
+/* only the two colour layers animate the change (not every element of the page) */
+.tint-bg, .show { transition: --tint .9s cubic-bezier(.65, 0, .35, 1); }
 html { background: color-mix(in srgb, var(--tint) 30%, #0c0c0d); }
 body { font-family: var(--body); background: none; }
 .tint-bg { position: fixed; left: 0; top: 0; width: 100%; height: 100lvh; z-index: -1; pointer-events: none; }
 /* the home showcase: the bright colour, full width, fading into the page below */
-.show::before { content: ''; position: absolute; z-index: -1; left: 50%; width: 100vw; transform: translateX(-50%); top: -88px; bottom: -120px; pointer-events: none;
-	-webkit-mask-image: linear-gradient(180deg, #000 80%, transparent); mask-image: linear-gradient(180deg, #000 80%, transparent);
+.show::before { content: ''; position: absolute; z-index: -1; left: 50%; width: 100vw; transform: translateX(-50%); top: -400px; bottom: -120px; pointer-events: none;
+	-webkit-mask-image: linear-gradient(180deg, #000 84%, transparent); mask-image: linear-gradient(180deg, #000 84%, transparent);
 	background:
 		radial-gradient(70% 60% at 50% 42%, color-mix(in srgb, var(--tint) 100%, #fff 6%), transparent 100%),
 		linear-gradient(180deg, color-mix(in srgb, var(--tint) 78%, #000), color-mix(in srgb, var(--tint) 52%, #000)); }
@@ -532,3 +533,5 @@ footer a { color: rgba(255,255,255,.7); }
 .cta h2 { font-size: clamp(34px, 4.4vw, 64px); }
 label, th, td.n, th.n, td.rank, .lad .num, .lad .pts, .formula .eq, .facts b, .stats b { font-family: var(--sans); font-variant-numeric: tabular-nums; }
 label { font-weight: 600; font-size: 11px; letter-spacing: .12em; }
+@media (max-width: 640px) { nav a[data-nav=""] { display: none; } nav { justify-self: stretch; justify-content: space-between; } }
+.orb, .dots, .planes { display: none !important; }

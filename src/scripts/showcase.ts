@@ -29,6 +29,14 @@ export function savedLook(): number {
 // the colour of the whole site (the background is a fixed layer that follows --tint)
 export function setTint(i: number) {
 	document.documentElement.style.setProperty('--tint', LOOKS[i].tint);
+	// the browser bar (Safari, in-app browsers) takes the colour of the top of the page, so no line between them
+	const home = document.body.classList.contains('at-home');
+	const hex = LOOKS[i].tint.slice(1);
+	const rgb = [0, 2, 4].map((k) => parseInt(hex.slice(k, k + 2), 16));
+	const top = home ? rgb.map((v) => Math.round(v * 0.78)) : rgb.map((v, k) => Math.round(v * 0.62 * 0.42 + [14, 14, 16][k] * 0.58));
+	let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+	if (!meta) meta = Object.assign(document.createElement('meta'), { name: 'theme-color' }), document.head.appendChild(meta);
+	meta.content = `rgb(${top.join(',')})`;
 }
 
 interface Options {
