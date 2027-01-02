@@ -5,16 +5,18 @@ import Base from '../layouts/Base.astro';
 ---
 <Base>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="fx-defs"></defs></svg>
+<div class="tint-bg" aria-hidden="true"></div>
 <header><div class="wrap">
-	<a class="brand" href="#/">FreedomClient</a>
+	<a class="brand" href="#/"><span class="mark">FC</span><span>FREEDOMCLIENT</span></a>
 	<nav>
+		<a href="#/" data-nav="">Главная</a>
 		<a href="#/features" data-nav="features">Функции</a>
 		<a href="#/top" data-nav="top">Лидерборд</a>
 		<a href="#/online" data-nav="online">В сети</a>
 		<a href="#/titles" data-nav="titles">Титулы</a>
 		<a href="#/admin" data-nav="admin" id="nav-admin" hidden>Админ</a>
-		<a href="#/login" id="nav-account" class="acc" data-nav="account">Войти</a>
 	</nav>
+	<div class="hright"><a href="#/login" id="nav-account" class="acc" data-nav="account">Войти</a></div>
 </div></header>
 <main><div class="wrap" id="app"></div></main>
 <footer><div class="wrap">

@@ -3,7 +3,8 @@ import { FEATURES, SHOTS } from './features';
 import { SKINS } from './skins';
 import { esc, num, hours, title, nickLink, err } from './util';
 import { parallax, reveals, countUp } from './motion';
-import { paintTee, hero, playerSkin } from './tee';
+import { paintTee, playerSkin } from './tee';
+import { showcase, setTint, savedLook, LOOKS } from './showcase';
 import type { Account, AdminAccount, ApiResult, Player } from './types';
 import type { FeatureItem } from './features';
 import { CONTACT, PRIVACY, TERMS, UPDATED } from './legal';
@@ -13,19 +14,6 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 let me: Account | null | undefined = undefined; // undefined: not asked yet, null: signed out
 
 let heroStop: (() => void) | null = null;
-let eagleStop: (() => void) | null = null;
-let eagleToken = 0;
-// three.js is big: load it only for the home page, after the rest is on screen
-function startEagle(canvas: HTMLCanvasElement) {
-	const token = eagleToken;
-	import('./eagle')
-		.then(({ eagle }) => {
-			if (token !== eagleToken || !canvas.isConnected) return;
-			eagleStop = eagle(canvas);
-			canvas.classList.add('on');
-		})
-		.catch(() => canvas.remove()); // no WebGL: the page works without the eagle
-}
 async function api(path: string, body?: unknown): Promise<ApiResult> {
 	const headers: Record<string, string> = {};
 	const options: RequestInit = { headers };
@@ -63,7 +51,7 @@ async function loadMe(force = false): Promise<Account | null> {
 }
 
 function setNav(name: string) {
-	for (const a of document.querySelectorAll<HTMLElement>('nav a')) a.classList.toggle('on', a.dataset.nav === name);
+	for (const a of document.querySelectorAll<HTMLElement>('header [data-nav]')) a.classList.toggle('on', a.dataset.nav === name);
 }
 
 function leaderTable(players: Player[], highlight?: string | null, animate = false) {
@@ -160,6 +148,49 @@ interface OnlineServer {
 	players: { name: string; title: number; account: boolean; afk?: boolean; skin?: { name: string; body?: number; feet?: number } }[];
 }
 
+const CHEV_R = '<svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const CHEV_L = '<svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8 10 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+// the download button follows the chosen system; files come from the latest GitHub release
+const OSES = [
+	{ id: 'win', short: 'Win', name: 'Windows', re: /win64\.zip$|windows\.exe$/i },
+	{ id: 'mac', short: 'Mac', name: 'macOS', re: /\.dmg$/i },
+	{ id: 'lin', short: 'Linux', name: 'Linux', re: /linux.*\.tar\.xz$|linux$/i },
+	{ id: 'apk', short: 'APK', name: 'Android', re: /\.apk$/i },
+];
+let releaseAssets: { name: string; url: string }[] | null = null;
+async function downloads() {
+	const guess = /android/i.test(navigator.userAgent) ? 'apk' : /mac/i.test(navigator.platform) ? 'mac' : /linux/i.test(navigator.platform) ? 'lin' : 'win';
+	let chosen = localStorage.getItem('fc_os') || guess;
+	const box = document.getElementById('os');
+	if (!box) return;
+	const apply = () => {
+		const os = OSES.find((o) => o.id === chosen) || OSES[0];
+		box.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.classList.toggle('on', b.dataset.os === os.id));
+		const dl = document.getElementById('dl') as HTMLAnchorElement | null;
+		if (!dl) return;
+		const file = releaseAssets?.find((a) => os.re.test(a.name));
+		dl.href = file ? file.url : DOWNLOAD;
+		dl.innerHTML = `Скачать для ${os.name} ${CHEV_R}`;
+	};
+	box.querySelectorAll<HTMLButtonElement>('button').forEach((b) => (b.onclick = () => {
+		chosen = b.dataset.os!;
+		localStorage.setItem('fc_os', chosen);
+		apply();
+	}));
+	apply();
+	if (!releaseAssets) {
+		try {
+			const r = await fetch('https://api.github.com/repos/snngsneg-lgtm/FreedomClient/releases/latest');
+			const j = await r.json();
+			releaseAssets = (j.assets || []).map((a: { name: string; browser_download_url: string }) => ({ name: a.name, url: a.browser_download_url }));
+		} catch {
+			releaseAssets = [];
+		}
+	}
+	apply();
+}
+
 type Page = (params: URLSearchParams, arg?: string, extra?: string) => Promise<unknown>;
 
 const pages: Record<string, Page> = {
@@ -167,30 +198,25 @@ const pages: Record<string, Page> = {
 		setNav('');
 		const top3 = FEATURES.filter((f) => f.big);
 		app.innerHTML = `
-			<div class="hero">
-				<div class="deco" aria-hidden="true">
-					<i class="orb o2" data-p="60"></i><i class="orb o3" data-p="14"></i>
-					<i class="dots d1"></i><i class="dots d2"></i>
-					<svg class="planes" viewBox="0 0 600 300" preserveAspectRatio="none"><defs>
-						<linearGradient id="pl1" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity=".09"/></linearGradient>
-						<linearGradient id="pl2" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity=".05"/></linearGradient>
-						<linearGradient id="pe" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".7" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity=".1"/></linearGradient></defs>
-						<polygon points="0,300 600,0 600,300" fill="url(#pl1)"/><polygon points="160,300 600,120 600,300" fill="url(#pl2)"/>
-						<line x1="0" y1="300" x2="600" y2="0" stroke="url(#pe)" stroke-width="1.2" vector-effect="non-scaling-stroke"/></svg>
+			<div class="show">
+				<canvas id="show" class="show-tees" aria-label="Скины DDNet"></canvas>
+				<div class="show-left">
+					<div class="arrows rv" data-dx="-40"><button class="circ" id="sh-prev" aria-label="Предыдущий скин">${CHEV_L}</button><button class="circ" id="sh-next" aria-label="Следующий скин">${CHEV_R}</button></div>
+					<h1 class="rv" data-d="60" data-dx="-120">Быстрый. Честный.<br>Свободный.</h1>
+					<p class="lead rv" data-d="140" data-dx="-90">Бесплатный DDNet-клиент с открытым кодом. Статистика забегов, титулы над игроками, редактор глаз и ещё три десятка вещей, которых нет в обычном DDNet.</p>
+					<div class="row rv" data-d="200" data-dx="-70"><a class="btn main" id="dl" href="${DOWNLOAD}">Скачать ${CHEV_R}</a></div>
 				</div>
-				<canvas id="eagle" class="eagle3d" aria-label="Орёл FreedomClient"></canvas>
-				<div class="rv" data-dx="-60">${label(1, 'DDNet-клиент')}</div>
-				<h1><span class="rv" data-d="40" data-dx="-180">Freedom</span><span class="rv" data-d="120" data-dx="-180">Client</span></h1>
-				<p class="tag rv" data-d="180" data-dx="-120">Быстрый. Честный. Свободный.</p>
-				<div class="hero-bottom">
-					<p class="lead rv" data-d="220" data-dx="-90">Бесплатный клиент с открытым кодом. Статистика забегов, титулы над игроками, редактор глаз и ещё три десятка вещей, которых нет в обычном DDNet. Разрешён на всех серверах.</p>
-					<div class="rv" data-d="300" data-dx="-70">
-						<div class="row"><a class="btn main" href="${DOWNLOAD}">Скачать <span class="arr">→</span></a><a class="btn" href="${DISCORD}">Discord</a></div>
-						<div class="facts" style="margin-top:36px"><div><b id="f-online">0</b>сейчас в игре</div><div><b id="f-accounts">0</b>аккаунтов</div><div><b>3</b>системы</div></div>
-					</div>
+				<div class="show-right rv" data-d="160" data-dx="60">
+					<div class="price"><b id="f-online">0</b><span>сейчас в игре</span></div>
+					<div class="price small-p"><b id="f-accounts">0</b><span>аккаунтов</span></div>
+					<p class="pick-k">Выбери систему:</p>
+					<div class="sizes" id="os">${OSES.map((o) => `<button data-os="${o.id}" aria-label="${o.name}">${o.short}</button>`).join('')}</div>
 				</div>
-				<div class="hero-space"></div>
-				<canvas id="hero"></canvas>
+				<div class="show-foot">
+					<div class="socials"><a href="${DISCORD}">Discord</a><a href="${GITHUB}">GitHub</a></div>
+					<p class="show-tag">Разрешён на всех<br>серверах DDNet</p>
+					<span class="skin-k" id="skin-k"></span>
+				</div>
 			</div>
 
 			<section>
@@ -215,9 +241,18 @@ const pages: Record<string, Page> = {
 				<h2 class="rv" data-dx="-120">${me ? `Привет, ${esc(me.nick)}` : 'Закрепи свой ник'}</h2>
 				<div class="row rv" data-d="100" data-dx="-60">${me ? '<a class="btn main" href="#/me">Мой аккаунт <span class="arr">→</span></a>' : '<a class="btn main" href="#/register">Создать аккаунт <span class="arr">→</span></a><a class="btn" href="#/titles">Титулы</a>'}</div>
 			</div>`;
-		heroStop = hero($<HTMLCanvasElement>('hero'));
-		startEagle($<HTMLCanvasElement>('eagle'));
-		parallax(app.querySelector<HTMLElement>('.hero'));
+		const sc = showcase({
+			canvas: $<HTMLCanvasElement>('show'),
+			onChange: (i) => {
+				setTint(i);
+				const k = document.getElementById('skin-k');
+				if (k) k.textContent = `скин ${LOOKS[i].name}`;
+			},
+		});
+		heroStop = sc.stop;
+		$('sh-next').onclick = sc.next;
+		$('sh-prev').onclick = sc.prev;
+		void downloads();
 		reveals();
 		const [summary, top] = await Promise.all([api('/v1/summary'), api('/v1/top?by=score'), loadMe()]);
 		if (summary.online !== undefined && document.getElementById('f-online')) {
@@ -577,13 +612,13 @@ const pages: Record<string, Page> = {
 	},
 
 	async privacy() {
-		setNav('');
+		setNav('legal');
 		app.innerHTML = legalPage('Политика конфиденциальности', 'Какие данные собирают сайт и клиент, зачем, сколько хранят и как их удалить.', PRIVACY);
 		reveals();
 	},
 
 	async terms() {
-		setNav('');
+		setNav('legal');
 		app.innerHTML = legalPage('Правила', 'Короткие правила для аккаунтов, лидерборда и титулов.', TERMS);
 		reveals();
 	},
@@ -939,10 +974,10 @@ function route() {
 	clearInterval(onlineTimer);
 	const show = async () => {
 		if (heroStop) heroStop(), (heroStop = null);
-		if (eagleStop) eagleStop(), (eagleStop = null);
-		eagleToken++;
 		window.scrollTo(0, 0);
 		const page = pages[parts[0] || 'home'] || pages.home;
+		document.body.classList.toggle('at-home', page === pages.home && !(parts[0] === 'u' && parts[1]));
+		setTint(savedLook());
 		const done = parts[0] === 'u' && parts[1] ? pages.user(params, decodeURIComponent(parts.slice(1).join('/'))) : page(params, undefined, extra);
 		// stay faded out until the page has its data (one fade in, not the old page and then the new one)
 		await Promise.race([Promise.resolve(done).catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
